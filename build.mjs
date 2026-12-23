@@ -10,12 +10,12 @@ const ROOT = dirname(fileURLToPath(import.meta.url));
 const OUT = "dist/StremioMAL.plugin.js";
 
 // in this order, inside the plugin's function
-export const MODULES = ["base", "settings", "notices", "mapping", "mal", "rules", "lists", "addon", "player", "tracker",
+export const MODULES = ["base", "settings", "notices", "mapping", "mal", "rules", "lists", "addon", "addons-page", "player", "tracker",
     "menus", "context", "detail", "nav", "settings-page", "start"];
 
 const read = (path) => readFileSync(join(ROOT, path), "utf8").replace(/\r\n?/g, "\n");
 
-// all modules in one function, as written (unit tests take parts of it)
+// all modules in one function, as written
 export const joined = () => "(function () {\n" + MODULES.map((m) => read(`src/${m}.js`)).join("") + "})();\n";
 
 // the release's version and client ID go where the sources keep their placeholders
@@ -44,7 +44,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     const i = process.argv.indexOf("--version");
     const version = i > 0 ? process.argv[i + 1] : "0.0.0";
     const c = process.argv.indexOf("--client-id");
-    const clientId = (c > 0 ? process.argv[c + 1] : process.env.STREMIOMAL_CLIENT_ID || "").trim();
+    const clientId = (c > 0 ? process.argv[c + 1] || "" : process.env.STREMIOMAL_CLIENT_ID || "").trim();
     mkdirSync(join(ROOT, "dist"), { recursive: true });
     writeFileSync(join(ROOT, OUT), build(version, clientId));
     console.log(OUT + " " + version + (clientId ? " (with a client ID)" : " (no client ID)"));

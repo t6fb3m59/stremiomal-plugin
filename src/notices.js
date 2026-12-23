@@ -1,6 +1,6 @@
     // --- notifications, as Stremio's own toasts (its classes, its place on screen)
     const ICONS = {
-        mark: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 4.5A1.5 1.5 0 0 1 7.5 3h9A1.5 1.5 0 0 1 18 4.5V21l-6-4.4L6 21z" fill="currentColor" fill-opacity=".25"/><path d="M6 12h12v9l-6-4.4L6 21zM6 8.5h12v2.5H6z" fill="currentColor"/></svg>',
+        mark: MARK_ICON,
         alert: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.5v.01"/></svg>',
         close: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>',
     };
@@ -27,11 +27,6 @@
         const own = byClass("toasts-container", document.getElementById("app") || document);
         if (own) return { host: own, cls: toastClasses() };
         if (!fallbackBox || !fallbackBox.isConnected) {
-            if (!document.getElementById("smal-toast-css")) {
-                const st = document.createElement("style");
-                st.id = "smal-toast-css"; st.textContent = FALLBACK_TOAST_CSS;
-                document.head.appendChild(st);
-            }
             fallbackBox = document.createElement("div");
             fallbackBox.className = "smal-toasts";
             document.body.appendChild(fallbackBox);
@@ -41,9 +36,8 @@
     function showToast(kind, title, message, action) {
         const { host, cls } = toastHost();
         const c = (name, fallback) => (cls && cls[name]) || fallback;
-        // Stremio's own toast classes are only valid inside its own toasts container
-        const useStremio = !!cls && !host.classList.contains("smal-toasts");
-        if (!useStremio && !document.getElementById("smal-toast-css")) { const st = document.createElement("style"); st.id = "smal-toast-css"; st.textContent = FALLBACK_TOAST_CSS; document.head.appendChild(st); }
+        const useStremio = !!cls;
+        if (!useStremio) ensureStyle("smal-toast-css", FALLBACK_TOAST_CSS);
         const el = document.createElement("div");
         el.className = useStremio ? [c("toast-item-container"), kind === "error" ? c("error") : c("success")].filter(Boolean).join(" ") : "smal-toast " + (kind === "error" ? "error" : "success");
         el.setAttribute("role", kind === "error" ? "alert" : "status");

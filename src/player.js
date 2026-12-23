@@ -1,5 +1,5 @@
     // --- the player, read only: where it is, how long the video is, and whether it plays
-    // (from StremioSync: the built-in player is a <video>; the built-in mpv reports over Stremio Enhanced's shell channel)
+    // the built-in player is a <video>; the built-in mpv reports over Stremio Enhanced's shell channel
     const isPlayer = () => /^#\/player\//.test(location.hash);
 
     // built-in mpv, as Stremio Enhanced's shell channel reports it

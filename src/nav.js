@@ -1,5 +1,4 @@
     // --- a MyAnimeList entry in the side menu, under Library: your lists in Discover
-    const NAV_ICON = '<svg viewBox="0 0 512 512" aria-hidden="true"><path d="M144 72h224a24 24 0 0 1 24 24v344l-136-96-136 96V96a24 24 0 0 1 24-24z" fill="none" stroke="currentColor" stroke-width="40" stroke-linejoin="round"/><path d="M120 280h272v160l-136-96-136 96z" fill="currentColor"/></svg>';
     function navCatalog() {
         if (!signedIn()) return null;
         const first = STATUSES.find((s) => settings[rowKey(s.key)]) || STATUSES[0];
@@ -29,7 +28,7 @@
             // Stremio's labels are one short word: the full name is the tooltip
             tab.querySelector('[class*="label-"]').textContent = "MAL";
             const icon = tab.querySelector("svg");
-            const mine = new DOMParser().parseFromString(NAV_ICON.replace("<svg ", '<svg xmlns="http://www.w3.org/2000/svg" '), "image/svg+xml").documentElement;
+            const mine = new DOMParser().parseFromString(MARK_ICON.replace("<svg ", '<svg xmlns="http://www.w3.org/2000/svg" '), "image/svg+xml").documentElement;
             mine.setAttribute("class", icon.getAttribute("class"));
             icon.replaceWith(document.importNode(mine, true));
             tab.addEventListener("click", (e) => { if (!signedIn()) { e.preventDefault(); openPluginSettings(); } });
@@ -45,7 +44,8 @@
     function startNav() {
         let queued = false;
         let tick = () => { queued = false; try { renderNav(); } catch (e) { log.debug("side menu:", e); } };
-        const schedule = () => { if (!queued) { queued = true; setTimeout(tick, 30); } };
+        // before the next paint, so a new menu never shows without the entry for a frame
+        const schedule = () => { if (!queued) { queued = true; queueMicrotask(() => tick()); } };
         new MutationObserver(schedule).observe(document.getElementById("app") || document.body, { childList: true, subtree: true });
         // Stremio moves "selected" between the tabs itself
         const navClasses = new MutationObserver(schedule);

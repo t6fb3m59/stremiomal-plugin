@@ -6,7 +6,7 @@ StremioMAL is one plugin file that runs inside Stremio Enhanced's window. It tal
 
 StremioMAL signs in with MAL's own sign-in page (OAuth 2.0 with PKCE). MAL sends back a one-time code that the plugin trades for tokens. The tokens stay in the plugin's storage on your computer. They're never in Stremio Enhanced's settings file, the console log or the debug output. Signing out forgets them.
 
-Before it leaves Stremio's window for MAL's page, the plugin checks that the page will load. Some networks get an error page from MyAnimeList's protection, and the window would be stuck on it. On those networks, sign-in opens your browser instead, and you paste back the address MAL sends it to. You can also choose this way in the settings (Sign in: In your browser).
+MAL's page opens in your browser, where you may already be signed in to MAL. When you allow StremioMAL, MAL sends the browser to the sign-in page, `https://t6fb3m59.github.io/stremiomal/` ([its repo](https://github.com/t6fb3m59/stremiomal)). That page is one HTML file with a few lines of script: it opens `stremio:///?mal_code=...`, which Stremio Enhanced routes to the plugin, and takes the code out of the browser's history. The code works once, for a few minutes, and only together with a value from the sign-in request that the plugin keeps, and the plugin trades it within seconds. MAL only supports PKCE's plain method, so that value is also in MAL's page address in your browser's history.
 
 ## Your lists in Stremio
 
@@ -14,21 +14,21 @@ Rows, Discover and Search in Stremio come from addons, so StremioMAL adds one: *
 
 - It's kept on this device only. StremioMAL keeps it out of what Stremio saves to your account, so your other devices never get an addon they can't use.
 - If you're signed in to a Stremio account, its rows come after your other addons' rows on the Board.
-- Removing it on the Addons page turns off "Your lists in Stremio". Its **Configure** button opens StremioMAL's settings.
+- On the Addons page it shows "Installed via plugin" instead of Uninstall, Share and Configure: the plugin looks after it. Change it, or turn it off ("Your lists in Stremio"), in StremioMAL's settings.
 - Titles use the Kitsu addon's IDs when it's installed, else IMDb IDs where the mapping data has one, so your stream addons can find them. Titles with neither get a basic page from StremioMAL.
 
 ## Tracking
 
 The plugin watches the player through Stremio Enhanced's player events (the built-in mpv) or the video element (the built-in player). It counts an episode when both are true:
 
-- you're past the point set in **Count an episode once you're past** (80% by default), and
+- you're past the point set in **Count an episode once you're past** (70% by default, where Stremio marks an episode watched), and
 - enough of it actually played: **Watched guard**, 60% by default.
 
 Only playing counts toward the guard. Jumping ahead doesn't, a part played twice counts once, and fast playback counts. Coverage is kept for 7 days when you stop halfway, for the same file only (same stream, same length).
 
 The episode is then matched to its MAL entry and number. That uses Stremio's video ID (Kitsu, MAL or IMDb season and episode), the series' episode list, and the mapping data. The update follows MAL's usual rules: Plan to watch or On hold becomes Watching, the last episode becomes Completed, and dates are only filled in when empty. A rewatch counts up and ends with the rewatch count one higher. Titles that are dropped or completed aren't changed. Updates wait in a queue that survives restarts, and are sent again with growing delays when MAL can't be reached.
 
-**Undo** puts the entry back as it was. MAL can't clear a date, so a start or finish date the update filled in stays; the Undo notification says so.
+**Undo** puts the entry back as it was. MAL can't clear a date, so a start or finish date the update filled in stays; a notification says so.
 
 ## The mapping data
 

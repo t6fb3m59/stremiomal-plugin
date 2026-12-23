@@ -11,10 +11,6 @@
     const GENRES = ["Action", "Adventure", "Avant Garde", "Award Winning", "Boys Love", "Comedy", "Drama", "Ecchi", "Fantasy", "Girls Love",
         "Gourmet", "Horror", "Mystery", "Romance", "Sci-Fi", "Slice of Life", "Sports", "Supernatural", "Suspense",
         "Isekai", "Mecha", "Music", "Psychological", "School", "Historical", "Military", "Space", "Super Power", "Iyashikei"];
-    const SORTS = [
-        { label: "Last updated", value: "updated" }, { label: "Title", value: "title" },
-        { label: "Your score", value: "score" }, { label: "First aired", value: "aired" },
-    ];
     const LOGO = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="15" fill="#14112a"/><defs><clipPath id="b"><path d="M19 15a4 4 0 0 1 4-4h18a4 4 0 0 1 4 4v38l-13-9.5l-13 9.5z"/></clipPath></defs><path d="M19 15a4 4 0 0 1 4-4h18a4 4 0 0 1 4 4v38l-13-9.5l-13 9.5z" fill="#fff" fill-opacity=".16"/><g clip-path="url(#b)" fill="#7b5bf5"><rect x="15" y="36.05" width="34" height="17.95"/><rect x="15" y="27.05" width="34" height="5.65"/><rect x="15" y="18.8" width="34" height="5.65"/></g></svg>');
 
     // --- the worker side, sent as source through the bridge (it runs inside Stremio's core worker)
@@ -117,24 +113,28 @@
     }
 
     function manifest() {
-        // your lists once signed in; until then only search
-        const catalogs = STATUSES.filter((s) => signedIn() && settings[rowKey(s.key)]).map((s) => ({
-            type: "anime", id: "mal-" + s.key.replace(/_/g, "-"), name: "MAL " + s.label,
-            extra: [{ name: "genre", options: GENRES }, { name: "sort", options: SORTS.map((x) => x.label) }, { name: "skip" }],
-            extraSupported: ["genre", "sort", "skip"],
-        }));
+        // your lists once signed in (until then only search), all of them in Discover. Lists without a Board row
+        // require a sort: Stremio leaves catalogs with a required extra off the Board, and Discover picks the first
+        // option, so the default sort leads.
+        const sorts = [...SORTS].sort((a, b) => (b.value === settings.rowSort) - (a.value === settings.rowSort)).map((x) => x.label);
+        const catalogs = STATUSES.filter(() => signedIn()).map((s) => {
+            const onBoard = settings[rowKey(s.key)];
+            return {
+                type: "anime", id: "mal-" + s.key.replace(/_/g, "-"), name: "MAL " + s.label,
+                extra: [{ name: "genre", options: GENRES }, { name: "sort", options: sorts, isRequired: !onBoard }, { name: "skip" }],
+                extraSupported: ["genre", "sort", "skip"],
+                ...(onBoard ? {} : { extraRequired: ["sort"] }),
+            };
+        });
         if (settings.searchCatalog) catalogs.push({ type: "anime", id: "mal-search", name: "MyAnimeList", extra: [{ name: "search", isRequired: true }], extraSupported: ["search"], extraRequired: ["search"] });
         const resources = ["catalog"];
         if (!kitsuInstalled) resources.push({ name: "meta", types: ["series", "movie"], idPrefixes: ["mal"] });
-        const m = {
+        return {
             id: ADDON_ID, name: "MyAnimeList", logo: LOGO,
-            description: "Your MyAnimeList lists, from the StremioMAL plugin for Stremio Enhanced. It only works on this device, with the plugin. Configure opens the plugin's settings.",
+            description: "Your MyAnimeList lists, from the StremioMAL plugin for Stremio Enhanced. The plugin installs and updates it on this device only: change it in the plugin's settings.",
             types: ["anime", "series", "movie"], resources, catalogs, idPrefixes: kitsuInstalled ? [] : ["mal"],
-            behaviorHints: { configurable: true, configurationRequired: false },
+            behaviorHints: { configurable: false, configurationRequired: false }, version: VERSION,
         };
-        // a new version whenever what the addon offers changes, so Stremio takes the new manifest
-        m.version = "1.0.0+" + fingerprint(JSON.stringify(m)) + "." + (VERSION.replace(/[^0-9A-Za-z.]/g, "") || "dev");
-        return m;
     }
     const descriptor = () => ({ transportUrl: ADDON_URL, manifest: manifest(), flags: { official: false, protected: false } });
 
@@ -153,7 +153,8 @@
             poster: node.main_picture && (node.main_picture.large || node.main_picture.medium), posterShape: "poster",
             genres: (node.genres || []).map((g) => g.name), releaseInfo: year,
             // MAL's score isn't an IMDb rating, so it goes with the text, not under Stremio's IMDb badge
-            description: [status && status + ".", node.mean && "MAL score " + node.mean + ".", node.synopsis].filter(Boolean).join(" "),
+            description: [status && status + ".", listStatus && listStatus.score && "Your score: " + listStatus.score + ".",
+                node.mean && "Average on MAL: " + node.mean + ".", node.synopsis].filter(Boolean).join(" "),
         };
     }
     const SORTERS = {
@@ -175,7 +176,7 @@
         if (id === "mal-search") {
             const q = (extra.search || "").trim();
             if (q.length < 3) return { metas: [] };
-            const r = await mal("GET", "/anime", { query: { q: q.slice(0, 64), limit: 50, nsfw: "true", fields: ANIME_FIELDS.replace(",my_list_status{num_times_rewatched}", "") } });
+            const r = await mal("GET", "/anime", { query: { q: q.slice(0, 64), limit: 50, nsfw: "true", fields: BASE_FIELDS } });
             return { metas: ((r && r.data) || []).map((d) => metaPreview(d.node, null)) };
         }
         const status = id.replace(/^mal-/, "").replace(/-/g, "_");
@@ -233,7 +234,11 @@
         await runInWorker(workerSide, ADDON_BASE, d);
         ourAction = true;
         if (!installed) coreDispatch({ action: "Ctx", args: { action: "InstallAddon", args: d } });
-        else if (installed.manifest.version !== d.manifest.version) coreDispatch({ action: "Ctx", args: { action: "UpgradeAddon", args: d } });
+        else if (installed.manifest.version !== d.manifest.version || load("addonPrint", "") !== fingerprint(JSON.stringify(d.manifest))) {
+            // a new manifest whenever what the addon offers changes, so Stremio takes it
+            coreDispatch({ action: "Ctx", args: { action: "UpgradeAddon", args: d } });
+        }
+        store("addonPrint", fingerprint(JSON.stringify(d.manifest)));
         ourAction = false;
         log.info(installed ? "MyAnimeList addon up to date" : "MyAnimeList addon installed");
         return true;
@@ -260,22 +265,12 @@
         wrapped.__stremiomal = true;
         core.dispatch = wrapped;
     }
-    // the Addons page's Configure opens transportUrl/configure in a browser: for this addon, it's the plugin's settings instead
-    function routeConfigure() {
-        const original = window.open;
-        window.open = function (url, ...rest) {
-            if (typeof url === "string" && url.startsWith(ADDON_BASE)) { openPluginSettings(); return null; }
-            return original.call(this, url, ...rest);
-        };
-    }
-
     async function startAddon() {
         window.__stremiomalAddon = { handle: handleAddonRequest };
         try {
             await ensureAddon();
             addonReady = true;
             watchUninstall();
-            routeConfigure();
             reloadBoard();
         } catch (e) {
             problem("Your lists can't be shown in Stremio", "This version of Stremio doesn't let StremioMAL in. Tracking still works.", e);

@@ -19,7 +19,7 @@
     const covered = (ranges) => ranges.reduce((n, [a, b]) => n + (b - a), 0);
     // the part of the video that must have played, and how far in you must be (fractions)
     const guardShare = () => (Number(settings.guard) || 0) / 100;
-    const markShare = () => (settings.markAt === "end" ? 0.97 : (Number(settings.markAt) || 80) / 100);
+    const markShare = () => (settings.markAt === "end" ? 0.97 : (Number(settings.markAt) || 70) / 100);
     function shouldCount(ranges, time, duration) {
         if (!(duration > 0)) return false;
         return time >= duration * markShare() && covered(ranges) >= duration * guardShare();

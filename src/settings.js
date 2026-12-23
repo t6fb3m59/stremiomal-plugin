@@ -10,43 +10,44 @@
     const rowKey = (status) => "row_" + status;
 
     const percentOptions = (values) => values.map((v) => ({ label: v + "%", value: String(v) }));
+    const SORTS = [
+        { label: "Last updated", value: "updated" }, { label: "Title", value: "title" },
+        { label: "Your score", value: "score" }, { label: "First aired", value: "aired" },
+    ];
     const PREFS = [
         // replaced by the account box (sign in, mapping data, last update) when the page opens
         { key: "account", type: "input", label: "MyAnimeList account", def: "",
-            description: "Sign in to MyAnimeList here. (Normally this page shows your account and the sign-in buttons instead of this field.)" },
+            description: "Type sign in here and save to sign in to MyAnimeList. (Normally this page shows your account and a Sign in button instead of this field.)" },
         { key: "listsInStremio", type: "toggle", label: "Your lists in Stremio", def: true,
             description: "Shows your MAL lists in Stremio as an addon called MyAnimeList: rows on the Board, in Discover and in Search. It only works with this plugin, so it stays on this device: it isn't saved to your Stremio account, and your other devices never see it." },
-        ...STATUSES.map((s) => ({ key: rowKey(s.key), type: "toggle", label: "Row: " + s.label, def: s.key === "watching" || s.key === "plan_to_watch",
-            description: "Show your " + s.label + " list on the Board and in Discover." })),
+        ...STATUSES.map((s) => ({ key: rowKey(s.key), type: "toggle", label: "Board row: " + s.label, def: s.key === "watching" || s.key === "plan_to_watch",
+            description: "Show your " + s.label + " list as a row on the Board. Discover always has all your lists." })),
         { key: "rowSort", type: "select", label: "Sort lists by", def: "updated",
-            options: [{ label: "Last updated", value: "updated" }, { label: "Title", value: "title" }, { label: "Your score", value: "score" }, { label: "First aired", value: "aired" }],
+            options: SORTS,
             description: "The order of the rows on the Board. Discover lets you pick another order." },
         { key: "searchCatalog", type: "toggle", label: "Search MyAnimeList", def: true,
             description: "Adds a MyAnimeList row to Stremio's search results." },
         { key: "navTab", type: "toggle", label: "MyAnimeList in the side menu", def: true,
             description: "A MyAnimeList entry under Library that opens your lists in Discover." },
-        { key: "markAt", type: "select", label: "Count an episode once you're past", def: "80",
+        { key: "markAt", type: "select", label: "Count an episode once you're past", def: "70",
             options: [...percentOptions([70, 80, 90]), { label: "Its end", value: "end" }],
-            description: "How far into an episode you need to be before it updates your list." },
+            description: "How far into an episode you need to be before it updates your list. 70% is where Stremio marks an episode watched." },
         { key: "guard", type: "select", label: "Watched guard", def: "60",
             options: [{ label: "Off", value: "0" }, ...percentOptions([50, 60, 70, 80, 90])],
             description: "How much of an episode must actually have played, so skimming through it doesn't mark it watched. Skipping an opening or ending still counts; jumping to the end doesn't. Watching in two sittings counts when it's the same file, within 7 days." },
         { key: "addUnlisted", type: "toggle", label: "Add titles that aren't on your list", def: true,
             description: "When you watch an anime that isn't on your list, add it as Watching (or Completed after its last episode)." },
-        { key: "notices", type: "select", label: "Notifications", def: "all",
+        { key: "notices", type: "select", label: "Notifications", def: "problems",
             options: [{ label: "All", value: "all" }, { label: "Problems only", value: "problems" }, { label: "Off", value: "off" }],
-            description: "Pop-ups when your list is updated (with Undo) and when something goes wrong. With them off, Undo is still on this page." },
+            description: "Problems only: a pop-up when something goes wrong. All: also one each time an episode you watched updates your list, with Undo. Changes you make in the MyAnimeList menu show there instead. Undo is always on this page." },
         { key: "mappingRefresh", type: "select", label: "Check the ID mapping data", def: "weekly",
             options: [{ label: "Daily", value: "daily" }, { label: "Weekly", value: "weekly" }, { label: "Monthly", value: "monthly" }, { label: "Never", value: "off" }],
             description: "The public data that matches Stremio's titles to MAL entries, from GitHub (Fribb/anime-lists and TheBeastLT/stremio-kitsu-anime). Downloaded once at install; a check downloads nothing when it hasn't changed." },
-        { key: "signInMode", type: "select", label: "Sign in", def: "window",
-            options: [{ label: "In Stremio's window", value: "window" }, { label: "In your browser (paste the address)", value: "browser" }],
-            description: "Where MyAnimeList's sign-in page opens. If it doesn't load in Stremio's window (some networks are blocked by MyAnimeList's protection), use your browser and paste the address you end up on." },
         { key: "logLevel", type: "select", label: "Console log", def: "warn",
             options: [{ label: "Problems only", value: "warn" }, { label: "What it does", value: "info" }, { label: "Everything (for troubleshooting)", value: "debug" }],
             description: "How much StremioMAL writes to the developer tools console. Never includes tokens or sign-in codes." },
         { key: "clientId", type: "input", label: "Advanced: MAL client ID", def: "",
-            description: "Leave empty to use StremioMAL's own. To use your own MAL API app, create one at myanimelist.net/apiconfig (App Type: other, App Redirect URL: https://web.stremio.com/) and paste its client ID here, then sign in again." },
+            description: "Leave empty to use StremioMAL's own. To use your own MAL API app, create one at myanimelist.net/apiconfig (App Type: other, App Redirect URL: https://t6fb3m59.github.io/stremiomal/) and paste its client ID here, then sign in again." },
     ];
 
     const settings = Object.assign(Object.fromEntries(PREFS.map((p) => [p.key, p.def])), load("settings", {}));

@@ -15,9 +15,43 @@
         const parts = link.getAttribute("href").replace(/^#\//, "").split("/").map((p) => { try { return decodeURIComponent(p); } catch (e) { return p; } });
         return { id: parts[2], title: link.getAttribute("title") || "" };
     }
-    // a MAL entry for a title, or null when it isn't a known anime
+    // the MAL entries for a title (none when it isn't a known anime)
     function titleTargets(id) {
-        return resolveTitle(id).map((t) => ({ malId: t.malId, season: t.season }));
+        return resolveTitle(id);
+    }
+    // the season picked in a series page's episode list: in the address once changed, else in the season bar
+    function pickedSeason() {
+        const q = /[?&]season=(\d+)/.exec(location.hash);
+        if (q) return Number(q[1]);
+        const bar = document.querySelector('[class*="seasons-bar"] [class*="text-"]');
+        const m = bar && /\d+/.exec(bar.textContent);
+        return m ? Number(m[0]) : null;
+    }
+    // one season of the series on the page, from Stremio's episode list: its episodes, and whether it's the last
+    function seasonInfo(season) {
+        const row = document.querySelector('[class*=" video-"][title], [class^="video-"][title]');
+        const meta = row && reactProp(row, (p) => p.metaItem, 20);
+        if (!meta || !Array.isArray(meta.videos)) return { episodes: 0, last: false };
+        const episodes = new Set(meta.videos.filter((v) => v.season === season).map((v) => v.episode)).size;
+        return { episodes, last: !meta.videos.some((v) => v.season > season) };
+    }
+    // a series MAL splits: the entry for the picked season when it is exactly that season (starts at its first
+    // episode, the next entry starts with the next season, same number of episodes), else all of them to pick from
+    async function seasonTargets(id) {
+        const all = titleTargets(id);
+        const s = all.length > 1 ? pickedSeason() : null;
+        if (s === null) return all;
+        const here = all.filter((t) => t.season === s);
+        if (here.length !== 1 || here[0].fromEpisode !== 1) return all;
+        const t = here[0], next = all[all.indexOf(t) + 1];
+        if (next && !(next.season === s + 1 && next.fromEpisode === 1)) return all;
+        const { episodes: eps, last } = seasonInfo(s);
+        const a = eps ? await getAnimeCached(t.malId).catch(() => null) : null;
+        if (!a) return all;
+        const total = a.num_episodes || 0;
+        // the latest season, still airing: Stremio lists what's out so far
+        const airing = !next && last && a.status === "currently_airing" && (!total || total >= eps);
+        return total === eps || airing ? [t] : all;
     }
 
     // adds our option at the end of a Stremio menu that just opened, styled like its own options

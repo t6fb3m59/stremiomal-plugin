@@ -3,7 +3,8 @@
     const MAL_API = "https://api.myanimelist.net/v2";
     const MAL_AUTH = "https://myanimelist.net/v1/oauth2/authorize";
     const MAL_TOKEN = "https://myanimelist.net/v1/oauth2/token";
-    const REDIRECT_URI = "https://web.stremio.com/";
+    // a one-file page that hands MAL's answer to Stremio as stremio:///?mal_code=...&mal_state=... (repo t6fb3m59/stremiomal)
+    const REDIRECT_URI = "https://t6fb3m59.github.io/stremiomal/";
     const clientId = () => settings.clientId || (/^__/.test(MAL_CLIENT_ID) ? "" : MAL_CLIENT_ID);
 
     // tokens live in the plugin's storage only: never in Enhanced's settings, logs or debug output
@@ -26,45 +27,28 @@
             code_challenge_method: "plain", state: pending.state, redirect_uri: REDIRECT_URI });
         return MAL_AUTH + "?" + q;
     }
-    // mode "window": Stremio's own window goes to MAL and comes back here; "browser": MAL opens outside and the address is pasted
-    const signInListeners = []; // told when the browser sign-in starts, so the settings page can show the paste box
-    async function startSignIn(mode = settings.signInMode) {
+    // MAL's page opens in the browser (Stremio Enhanced sends window.open there); MAL then sends the browser to
+    // REDIRECT_URI, which opens Stremio again with the code. The click must open it straight away, with no await first.
+    const signInListeners = []; // told when a sign-in starts, so the settings page can say what happens next
+    function startSignIn() {
         const id = clientId();
         if (!id) { problem("Sign-in isn't set up", "This build of StremioMAL has no MAL client ID. Add your own in the plugin's settings (Advanced: MAL client ID)."); return; }
-        const pending = { verifier: randomString(96), state: randomString(24), clientId: id, mode, at: Date.now() };
-        if (mode === "window") {
-            // a blocked network would leave Stremio's window stuck on MAL's error page: look first.
-            // MAL's protection only refuses requests for pages, so this asks for one like the window would
-            let blocked = false;
-            try {
-                const res = await fetch(authorizeUrl(pending), { redirect: "manual", cache: "no-store",
-                    headers: { Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8" } });
-                blocked = res.status === 403 || res.status === 429;
-            } catch (e) { blocked = true; }
-            if (blocked) {
-                log.warn("MyAnimeList's sign-in page doesn't load in Stremio's window here: using the browser");
-                pending.mode = mode = "browser";
-            }
-        }
+        // where you were, to come back to: the answer arrives as a link that opens Stremio's home page
+        const from = /^#\/?\?/.test(location.hash) ? "#/" : location.hash || "#/";
+        const settingsOpen = !!document.getElementById((PLUGIN + ".plugin.js").replace(/[^a-zA-Z0-9]/g, "") + "-settings-modal");
+        const pending = { verifier: randomString(96), state: randomString(24), clientId: id, at: Date.now(), from, settingsOpen };
         store("pendingSignIn", pending);
-        log.info("signing in to MyAnimeList in", mode === "window" ? "Stremio's window" : "the browser");
-        if (mode === "window") { location.assign(authorizeUrl(pending)); return; }
-        window.open(authorizeUrl(pending), "_blank"); // Stremio Enhanced opens it in the default browser
+        log.info("signing in to MyAnimeList in the browser");
+        window.open(authorizeUrl(pending), "_blank");
         for (const fn of signInListeners) { try { fn(pending); } catch (e) { log.error(e); } }
-        if (!document.querySelector("[data-smal-page]")) nudge("Finish signing in with your browser", "Then copy the address of the page MyAnimeList sends you to and paste it in StremioMAL's settings.", { label: "Open settings", run: () => openPluginSettings() });
-    }
-    // the address MAL sent the browser to (web.stremio.com/?code=...&state=...), pasted into the settings
-    async function finishPastedSignIn(text) {
-        let url;
-        try { url = new URL(String(text).trim()); } catch (e) { throw new Error("That isn't an address. Copy the whole address from your browser's address bar."); }
-        return finishSignIn(url.searchParams);
     }
     async function finishSignIn(params) {
         const pending = load("pendingSignIn", null);
-        if (params.get("error")) { forget("pendingSignIn"); throw new Error(params.get("error") === "access_denied" ? "You didn't allow StremioMAL on MyAnimeList." : "MyAnimeList said: " + (params.get("message") || params.get("error"))); }
         const code = params.get("code"), state = params.get("state");
-        if (!code) throw new Error("That address has no sign-in code. Copy it from the page MyAnimeList sent you to.");
+        // anything can open a stremio:// link: only an answer to this sign-in may end it
         if (!pending || pending.state !== state) throw new Error("That sign-in was started somewhere else or has expired. Press Sign in again.");
+        if (params.get("error")) { forget("pendingSignIn"); throw new Error(params.get("error") === "access_denied" ? "You didn't allow StremioMAL on MyAnimeList." : "MyAnimeList said: " + (params.get("message") || params.get("error"))); }
+        if (!code) throw new Error("MyAnimeList didn't send a sign-in code. Press Sign in again.");
         if (Date.now() - pending.at > 30 * 60 * 1000) { forget("pendingSignIn"); throw new Error("That sign-in took too long. Press Sign in again."); }
         const tokens = await tokenRequest({ client_id: pending.clientId, grant_type: "authorization_code", code, code_verifier: pending.verifier, redirect_uri: REDIRECT_URI });
         forget("pendingSignIn");
@@ -74,12 +58,15 @@
         return auth.user;
     }
     async function tokenRequest(form) {
-        const res = await fetch(MAL_TOKEN, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams(form) });
+        let res;
+        try { res = await fetch(MAL_TOKEN, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams(form) }); }
+        catch (e) { const err = new Error("MyAnimeList can't be reached"); err.retry = true; throw err; }
         let body = null;
         try { body = await res.json(); } catch (e) { /* not JSON */ }
         if (!res.ok || !body || !body.access_token) {
             const err = new Error((body && (body.message || body.hint || body.error)) || "MyAnimeList answered " + res.status);
             err.status = res.status; err.final = res.status === 400 || res.status === 401;
+            err.retry = res.status === 429 || res.status >= 500;
             throw err;
         }
         return body;
@@ -94,6 +81,7 @@
             } catch (e) {
                 if (e.final) {
                     setAuth(null);
+                    e.signedOut = true;
                     problem("Sign in to MyAnimeList again", "MyAnimeList ended StremioMAL's session. Your updates are kept and sent once you're back.", null, { label: "Sign in", run: () => startSignIn() });
                 }
                 throw e;
@@ -103,7 +91,6 @@
     }
     function signOut() {
         setAuth(null);
-        forget("lists");
         log.info("signed out of MyAnimeList");
     }
 
@@ -140,15 +127,30 @@
         if (me && auth) setAuth(Object.assign({}, auth, { user: { name: me.name, picture: me.picture || null } }));
     }
 
-    // MAL sent Stremio's window back with a code: finish signing in, and clean the address
+    // the page MAL sent the browser to opened stremio:///?mal_code=..., which Stremio routes to #/?mal_code=...:
+    // finish signing in, and clean the address
+    let finishing = false;
     async function handleSignInReturn() {
-        const params = new URLSearchParams(location.search);
-        if (!params.get("state") || !(params.get("code") || params.get("error"))) return;
-        history.replaceState(null, "", location.pathname + location.hash);
+        const m = /^#\/?\?(.*)$/.exec(location.hash);
+        if (!m) return;
+        const q = new URLSearchParams(m[1]);
+        if (!q.get("mal_state") || !(q.get("mal_code") || q.get("mal_error"))) return;
+        // back where the sign-in started, if this answer is for it
+        const pending = load("pendingSignIn", null);
+        const mine = pending && pending.state === q.get("mal_state");
+        const from = mine && typeof pending.from === "string" && /^#\//.test(pending.from) && !/[?&]mal_/.test(pending.from) ? pending.from : "#/";
+        if (from === "#/") history.replaceState(null, "", location.pathname + location.search + "#/");
+        else location.replace(location.pathname + location.search + from);
+        if (mine && pending.settingsOpen) openPluginSettings();
+        if (finishing) return;
+        finishing = true;
+        const params = new URLSearchParams();
+        for (const k of ["code", "state", "error", "message"]) if (q.get("mal_" + k)) params.set(k, q.get("mal_" + k));
         try {
             const user = await finishSignIn(params);
-            notice("Signed in to MyAnimeList", user ? "As " + user.name + "." : "");
+            // you just came back from the browser: say so unless notices are off
+            nudge("Signed in to MyAnimeList", user ? "As " + user.name + "." : "");
         } catch (e) {
             problem("Couldn't sign in to MyAnimeList", e.message || String(e), null, { label: "Try again", run: () => startSignIn() });
-        }
+        } finally { finishing = false; }
     }

@@ -71,9 +71,9 @@
     const TRIM = { fribb: trimFribb, beast: trimBeast };
 
     // lookups built from the stored rows
-    const M = { ready: false, kitsuToMal: new Map(), malToKitsu: new Map(), malToImdb: new Map(), malInfo: new Map(), byExternal: { imdb: new Map(), tvdb: new Map(), tmdb: new Map() } };
+    const M = { ready: false, kitsuToMal: new Map(), malToImdb: new Map(), malCount: 0, byExternal: { imdb: new Map(), tvdb: new Map(), tmdb: new Map() } };
     function buildIndex(fribb, beast) {
-        const idx = { kitsuToMal: new Map(), malToKitsu: new Map(), malToImdb: new Map(), malInfo: new Map(), byExternal: { imdb: new Map(), tvdb: new Map(), tmdb: new Map() } };
+        const idx = { kitsuToMal: new Map(), malToImdb: new Map(), malCount: 0, byExternal: { imdb: new Map(), tvdb: new Map(), tmdb: new Map() } };
         const add = (type, id, entry) => {
             if (!id) return;
             const k = String(id);
@@ -82,14 +82,14 @@
         };
         // TheBeastLT's rows know where a Kitsu entry starts within an IMDb series: they come first
         const fromKitsu = new Map();
-        for (const [mal, kitsu, imdb, season, tvdb, tmdb] of fribb || []) {
-            if (kitsu) { idx.kitsuToMal.set(kitsu, mal); idx.malToKitsu.set(mal, kitsu); }
+        for (const [mal, kitsu, imdb] of fribb || []) {
+            if (kitsu) idx.kitsuToMal.set(kitsu, mal);
             if (imdb) idx.malToImdb.set(mal, imdb);
-            idx.malInfo.set(mal, { season, imdb, tvdb, tmdb });
         }
+        idx.malCount = new Set((fribb || []).map((row) => row[0])).size;
         for (const [kitsu, imdb, fromSeason, fromEpisode, non, tvdb, tmdb] of beast || []) {
             const mal = idx.kitsuToMal.get(kitsu) || null;
-            const entry = { mal, kitsu, fromSeason, fromEpisode, non: new Set(non), source: "kitsu" };
+            const entry = { mal, kitsu, fromSeason, fromEpisode, non: new Set(non) };
             fromKitsu.set(kitsu, true);
             add("imdb", imdb && "tt" + String(imdb).padStart(7, "0"), entry);
             add("tvdb", tvdb, entry);
@@ -97,7 +97,7 @@
         }
         for (const [mal, kitsu, imdb, season, tvdb, tmdb] of fribb || []) {
             if (kitsu && fromKitsu.has(kitsu)) continue;
-            const entry = { mal, kitsu, fromSeason: season, fromEpisode: 1, non: new Set(), source: "mal" };
+            const entry = { mal, kitsu, fromSeason: season, fromEpisode: 1, non: new Set() };
             add("imdb", imdb && "tt" + String(imdb).padStart(7, "0"), entry);
             add("tvdb", tvdb, entry);
             add("tmdb", tmdb, entry);
@@ -112,14 +112,17 @@
         const stored = {};
         for (const k of Object.keys(MAPPING_SOURCES)) stored[k] = await dbGet("map:" + k).catch(() => null);
         apply(stored);
-        return stored;
+        notifyMapping();
     }
+    const notifyMapping = () => { for (const fn of mappingListeners) { try { fn(); } catch (e) { log.error(e); } } };
+    const setMeta = (stored) => {
+        M.meta = Object.fromEntries(Object.entries(stored).map(([k, v]) => [k, v && { checkedAt: v.checkedAt, changedAt: v.changedAt, rows: v.rows ? v.rows.length : 0 }]));
+    };
     function apply(stored) {
         if (!stored.fribb || !stored.fribb.rows) return;
         Object.assign(M, buildIndex(stored.fribb.rows, stored.beast && stored.beast.rows), { ready: true });
-        M.meta = Object.fromEntries(Object.entries(stored).map(([k, v]) => [k, v && { checkedAt: v.checkedAt, changedAt: v.changedAt, rows: v.rows ? v.rows.length : 0 }]));
+        setMeta(stored);
         log.info("mapping data ready:", M.kitsuToMal.size, "Kitsu and", M.malToImdb.size, "IMDb links");
-        for (const fn of mappingListeners) { try { fn(); } catch (e) { log.error(e); } }
     }
 
     async function sha256(text) {
@@ -166,8 +169,8 @@
                 }
             }
             if (changed || !M.ready) apply(stored);
-            else M.meta = Object.fromEntries(Object.entries(stored).map(([k, v]) => [k, v && { checkedAt: v.checkedAt, changedAt: v.changedAt, rows: v.rows ? v.rows.length : 0 }]));
-            for (const fn of mappingListeners) { try { fn(); } catch (e) { log.error(e); } }
+            else setMeta(stored);
+            notifyMapping();
             if (failed && !M.ready) throw failed;
             return { changed, failed: failed ? String(failed.message || failed) : null };
         })().finally(() => { checking = null; });

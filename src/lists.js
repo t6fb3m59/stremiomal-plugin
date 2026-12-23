@@ -1,5 +1,6 @@
     // --- your MAL lists, entries and updates
-    const ANIME_FIELDS = "id,title,main_picture,alternative_titles,media_type,num_episodes,start_date,start_season,mean,genres,status,synopsis,my_list_status{num_times_rewatched}";
+    const BASE_FIELDS = "id,title,main_picture,alternative_titles,media_type,num_episodes,start_date,start_season,mean,genres,status,synopsis";
+    const ANIME_FIELDS = BASE_FIELDS + ",my_list_status{num_times_rewatched}";
     const LIST_TTL = 2 * 60 * 1000;
     const lists = new Map(); // status -> { at, items: [{ node, list_status }] }
     const listListeners = [];
@@ -8,7 +9,7 @@
         const items = [];
         for (let offset = 0; offset < 20000; offset += 1000) {
             const page = await mal("GET", "/users/@me/animelist", { needsUser: true,
-                query: { status, limit: 1000, offset, nsfw: "true", sort: "list_updated_at", fields: "list_status{num_times_rewatched}," + ANIME_FIELDS.replace(",my_list_status{num_times_rewatched}", "") } });
+                query: { status, limit: 1000, offset, nsfw: "true", sort: "list_updated_at", fields: "list_status{num_times_rewatched}," + BASE_FIELDS } });
             const data = (page && page.data) || [];
             items.push(...data);
             if (data.length < 1000) break;
@@ -41,17 +42,25 @@
         animeCache.set(malId, { at: Date.now(), anime });
         return anime;
     }
+    const animeCachedAt = (malId) => (animeCache.get(malId) || { at: 0 }).at;
+    async function refreshAnime(malId) {
+        const anime = await getAnime(malId);
+        animeCache.set(malId, { at: Date.now(), anime });
+        return anime;
+    }
 
     // a change to an entry: sent now, kept for Undo
     let lastChange = load("lastChange", null); // { malId, title, before, after, label, at }
     const changeListeners = [];
     async function updateEntry(anime, patch, label) {
         const before = anime.my_list_status || null;
-        await mal("PATCH", "/anime/" + anime.id + "/my_list_status", { form: patch, needsUser: true });
-        const after = await getAnime(anime.id).then((a) => a && a.my_list_status, () => null);
+        // MAL answers with the entry as it now is
+        const sent = await mal("PATCH", "/anime/" + anime.id + "/my_list_status", { form: patch, needsUser: true });
+        const after = sent && sent.status ? sent : await getAnime(anime.id).then((a) => a && a.my_list_status, () => null);
         lastChange = { malId: anime.id, title: anime.title, before, after, label, at: Date.now() };
         store("lastChange", lastChange);
-        animeCache.delete(anime.id);
+        if (after) animeCache.set(anime.id, { at: Date.now(), anime: { ...anime, my_list_status: after } });
+        else animeCache.delete(anime.id);
         listsChanged();
         for (const fn of changeListeners) { try { fn(lastChange); } catch (e) { log.error(e); } }
         return lastChange;
@@ -78,7 +87,8 @@
         animeCache.delete(c.malId);
         listsChanged();
         const datesLeft = c.before && c.after && ((!c.before.start_date && c.after.start_date) || (!c.before.finish_date && c.after.finish_date));
-        notice("Undone on MyAnimeList", c.title + ": " + describeEntry(c.before, 0) + (datesLeft ? ". MAL keeps the dates it was given; clear them on MAL if needed." : "."));
+        // Undo is asked for, so no notice, except to say what it can't take back
+        if (datesLeft) notice("Undone on MyAnimeList", c.title + ": MAL keeps the dates it was given; clear them on MAL if needed.");
         for (const fn of changeListeners) { try { fn(c); } catch (e) { log.error(e); } }
     }
 
@@ -104,7 +114,9 @@
                     await applyWatched(item);
                     queue = queue.filter((q) => q !== item);
                 } catch (e) {
-                    if (!e.retry && !e.signedOut) {
+                    // signed out: kept as is until you sign in again
+                    if (e.signedOut) break;
+                    if (!e.retry) {
                         queue = queue.filter((q) => q !== item);
                         problem("Couldn't update MyAnimeList", e.message || String(e), e);
                     } else {
@@ -122,7 +134,7 @@
 
     async function applyWatched(item) {
         const anime = await getAnime(item.malId);
-        if (!anime) { const e = new Error("MAL has no entry " + item.malId); throw e; }
+        if (!anime) throw new Error("MAL has no entry " + item.malId);
         const total = anime.num_episodes || 0;
         const patch = watchedPatch(anime.my_list_status || null, item.episode, total, { addUnlisted: settings.addUnlisted });
         if (!patch) { log.info("nothing to change on MAL for", anime.title, "episode", item.episode); return; }

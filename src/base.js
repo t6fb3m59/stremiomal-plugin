@@ -1,8 +1,12 @@
     // --- base
-    // Stremio Enhanced also loads plugins on other pages the window visits (MAL's sign-in page): only run in Stremio
+    // Stremio Enhanced also loads plugins on other pages its window may visit: only run in Stremio
     if (location.origin !== "https://web.stremio.com") return;
+
     if (window.__stremiomal) return; // loaded twice
     window.__stremiomal = true;
+
+    // StremioMAL's mark, in the text colour. No clipPath: its id would clash when Stremio keeps several copies.
+    const MARK_ICON = '<svg viewBox="8 8 48 48" aria-hidden="true"><path d="M19 15a4 4 0 0 1 4-4h18a4 4 0 0 1 4 4v38l-13-9.5l-13 9.5z" fill="currentColor" fill-opacity=".3"/><path d="M19 20.55h26v5.65H19zM19 28.8h26v5.65H19zM19 37.05h26V53l-13-9.5L19 53z" fill="currentColor"/></svg>';
 
     const PLUGIN = "StremioMAL";
     const VERSION = "0.0.0"; // the build puts the release's version here
@@ -31,7 +35,6 @@
     function forget(key) { localStorage.removeItem(STORE_PREFIX + key); }
 
     const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     const today = () => {
         const d = new Date();
         return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
