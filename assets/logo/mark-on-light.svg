@@ -1,6 +1,16 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="8 12 48 40" fill="none">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="7 7 50 50" fill="none">
   <title>StremioMAL</title>
-  <path d="M14 20H50M14 32H50M14 44H50" stroke="#14112a" stroke-opacity=".18" stroke-width="7" stroke-linecap="round"/>
-  <path d="M14 20H50" stroke="#1fae72" stroke-width="7" stroke-linecap="round"/>
-  <path d="M14 32H33" stroke="#7b5bf5" stroke-width="7" stroke-linecap="round"/>
+  <path d="M33.65 11.06A21 21 0 0 1 41.04 13.05" stroke="#e5533f" stroke-width="6"/>
+  <path d="M43.89 14.69A21 21 0 0 1 49.31 20.11" stroke="#e5533f" stroke-width="6"/>
+  <path d="M50.95 22.96A21 21 0 0 1 52.94 30.35" stroke="#e5533f" stroke-width="6"/>
+  <path d="M52.94 33.65A21 21 0 0 1 50.95 41.04" stroke="#e5533f" stroke-width="6"/>
+  <path d="M49.31 43.89A21 21 0 0 1 43.89 49.31" stroke="#e5533f" stroke-width="6"/>
+  <path d="M41.04 50.95A21 21 0 0 1 33.65 52.94" stroke="#e5533f" stroke-width="6"/>
+  <path d="M30.35 52.94A21 21 0 0 1 22.96 50.95" stroke="#e5533f" stroke-width="6"/>
+  <path d="M20.11 49.31A21 21 0 0 1 14.69 43.89" stroke="#e5533f" stroke-width="6"/>
+  <path d="M13.05 41.04A21 21 0 0 1 11.06 33.65" stroke="#0f1b24" stroke-opacity=".16" stroke-width="6"/>
+  <path d="M11.06 30.35A21 21 0 0 1 13.05 22.96" stroke="#0f1b24" stroke-opacity=".16" stroke-width="6"/>
+  <path d="M14.69 20.11A21 21 0 0 1 20.11 14.69" stroke="#0f1b24" stroke-opacity=".16" stroke-width="6"/>
+  <path d="M22.96 13.05A21 21 0 0 1 30.35 11.06" stroke="#0f1b24" stroke-opacity=".16" stroke-width="6"/>
+  <path d="M28 24.5L40.5 32L28 39.5Z" fill="#0f1b24" stroke="#0f1b24" stroke-width="3" stroke-linejoin="round"/>
 </svg>
