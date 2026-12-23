@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <title>StremioMAL</title>
+  <rect width="64" height="64" rx="15" fill="#14112a"/>
+  <path d="M14 20H50M14 32H50M14 44H50" stroke="#fff" stroke-opacity=".3" stroke-width="7" stroke-linecap="round"/>
+  <path d="M14 20H50" stroke="#3ddc97" stroke-width="7" stroke-linecap="round"/>
+  <path d="M14 32H33" stroke="#7b5bf5" stroke-width="7" stroke-linecap="round"/>
+</svg>
