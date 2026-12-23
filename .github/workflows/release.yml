@@ -16,8 +16,12 @@ jobs:
           node-version: "22"
           cache: npm
       - run: npm ci
+      # StremioMAL's MAL client ID isn't a secret (it ends up in the plugin): a repository variable
       - name: Plugin, versioned by the tag
+        env:
+          STREMIOMAL_CLIENT_ID: ${{ vars.MAL_CLIENT_ID }}
         run: |
+          test -n "$STREMIOMAL_CLIENT_ID" || { echo "::error::set the MAL_CLIENT_ID repository variable"; exit 1; }
           node build.mjs --version "${GITHUB_REF_NAME#v}"
           node --check dist/StremioMAL.plugin.js
           cd dist && sha256sum * > SHA256SUMS
