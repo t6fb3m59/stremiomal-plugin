@@ -13,7 +13,9 @@ MAL's page opens in your browser, where you may already be signed in to MAL. Whe
 Rows, Discover and Search in Stremio come from addons, so StremioMAL adds one: **MyAnimeList**. It isn't hosted anywhere. Stremio asks for its catalogs as usual, and the plugin answers from inside Stremio with your lists, fresh from MAL.
 
 - It's kept on this device only. StremioMAL keeps it out of what Stremio saves to your account, so your other devices never get an addon they can't use.
-- If you're signed in to a Stremio account, its rows come after your other addons' rows on the Board.
+- If you're signed in to a Stremio account, it starts after your other addons. If you reorder your addons (with an addon manager), it stays where you put it: StremioMAL notes which addon is before it and puts it back after that one each time Stremio loads your addons.
+- Where you put its rows in Preferences, Content ("Organize content") is kept too. Stremio saves that order by each row's number in the list of all catalogs, so when a row comes or goes (a Board row turned on or off, signing in or out of MAL, an update with new lists) its saved places land on the wrong rows. StremioMAL remembers which row is above each MAL row, puts the MAL rows back when the set of rows changes, and saves the result to your account. It moves only MAL rows, with Content's own move; a change you make yourself, here or on another device, is kept as you made it. Hidden and renamed MAL rows stay that way.
+- Changing which rows are on the Board refreshes it without losing your place: the scroll and each row's position come back as the rows reload.
 - On the Addons page it shows "Installed via plugin" instead of Uninstall, Share and Configure: the plugin looks after it. Change it, or turn it off ("Your lists in Stremio"), in StremioMAL's settings.
 - Its catalogs have their own type, MyAnimeList, so they don't mix with other addons' anime catalogs. The MAL entry in the side menu opens them as a tab of their own: Stremio's type menu is hidden there. Picking a MAL list in Discover stays ordinary Discover.
 - Besides your lists, it has MAL's own: its rankings (Top Airing, Top Upcoming, Top Anime, Top TV Series, Top Movies, Top OVAs, Top Specials, Most Popular, Most Favorited) and, signed in, Suggested for you. They come straight from MAL's API in MAL's order, a page at a time, kept for a few hours. Signed out, the rankings still show, with StremioMAL's client ID. Adult titles are left out, as on MAL's site, and from MAL Search too.
@@ -49,5 +51,6 @@ They're downloaded when the plugin starts for the first time, then checked as of
 | Settings | Stremio Enhanced's plugin settings, and a copy in the plugin's storage |
 | MAL tokens, the waiting updates, the last change (for Undo), watched parts of episodes | The plugin's storage (`stremiomal:` keys in Stremio's local storage) |
 | Mapping data | IndexedDB, database `stremiomal` |
+| Where the MyAnimeList addon and its Content rows go | The plugin's storage: the addon before it, and for each MAL row the row above it, as short hashes (never an addon's address, which can hold an account key) |
 
 Stream links are never stored or sent: a file is told apart by a short hash of its address, since debrid links contain an account key.

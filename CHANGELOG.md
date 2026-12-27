@@ -2,6 +2,14 @@
 
 All notable changes to this project are listed here. Versions follow [SemVer](https://semver.org); the release notes on GitHub carry the details.
 
+## 0.2.1 (2026-12-28)
+
+Fixed:
+
+- Your MAL rows keep their places in Preferences, Content. Turning a Board row off or on, signing in or out of MAL, or an update that adds lists used to move them: Stremio saves that order by each row's number in the list of all catalogs, and the numbers shift. StremioMAL now remembers where each MAL row goes, puts the MAL rows back, and saves the result to your account. Only MAL rows are moved, and your own changes are kept.
+- The MyAnimeList addon keeps its place in your addons instead of going to the end each time Stremio starts.
+- Changing your lists or the Board rows no longer scrolls the Board back to the top.
+
 ## 0.2.0 (2026-12-28)
 
 Added:

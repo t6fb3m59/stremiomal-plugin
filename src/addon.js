@@ -22,9 +22,12 @@
     const LOGO = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="15" fill="#14112a"/><defs><clipPath id="b"><path d="M19 15a4 4 0 0 1 4-4h18a4 4 0 0 1 4 4v38l-13-9.5l-13 9.5z"/></clipPath></defs><path d="M19 15a4 4 0 0 1 4-4h18a4 4 0 0 1 4 4v38l-13-9.5l-13 9.5z" fill="#fff" fill-opacity=".16"/><g clip-path="url(#b)" fill="#7b5bf5"><rect x="15" y="36.05" width="34" height="17.95"/><rect x="15" y="27.05" width="34" height="5.65"/><rect x="15" y="18.8" width="34" height="5.65"/></g></svg>');
 
     // --- the worker side, sent as source through the bridge (it runs inside Stremio's core worker)
-    function workerSide(base, descriptor) {
+    function workerSide(base, descriptor, after) {
         const state = self.__stremiomalAddon || (self.__stremiomalAddon = {});
         state.descriptor = descriptor;
+        // where you keep the addon: a hash of the address of the addon before it ("" for first), or null when not known yet.
+        // A hash, as addresses can hold account keys
+        state.after = after;
         if (state.installed) return "updated";
         state.installed = true;
         const originalFetch = self.fetch.bind(self);
@@ -40,6 +43,20 @@
             self.postMessage({ request: { id, path: ["__stremiomalAddon", "handle"], args: [url] } });
         });
         const ours = (a) => !!a && typeof a.transportUrl === "string" && a.transportUrl.startsWith(base);
+        const hash = (s) => {
+            let h1 = 0x811c9dc5, h2 = 0x01000193;
+            for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); h1 = Math.imul(h1 ^ c, 16777619); h2 = Math.imul(h2 ^ c, 2246822519); }
+            return (h1 >>> 0).toString(36) + (h2 >>> 0).toString(36);
+        };
+        // the page keeps the place, so it survives restarts and updates
+        const remember = (list) => {
+            const i = list.findIndex(ours);
+            if (i < 0) return;
+            const after = i === 0 ? "" : hash(String(list[i - 1] && list[i - 1].transportUrl || ""));
+            if (after === state.after) return;
+            state.after = after;
+            self.postMessage({ request: { id: "stremiomal-place-" + Math.random().toString(36).slice(2), path: ["__stremiomalAddon", "place"], args: [after] } });
+        };
         // the addon only works with the plugin, so it never goes to the Stremio account, and stays when the account's list comes back
         async function accountCall(input, init, url) {
             let req = input instanceof Request ? input : new Request(input, init);
@@ -47,6 +64,8 @@
                 const text = await req.clone().text();
                 const body = text ? JSON.parse(text) : null;
                 if (body && Array.isArray(body.addons) && body.addons.some(ours)) {
+                    // Stremio saving your addons: note where ours is, then leave it out
+                    remember(body.addons);
                     body.addons = body.addons.filter((a) => !ours(a));
                     req = new Request(req.url, { method: req.method, headers: req.headers, body: JSON.stringify(body) });
                 }
@@ -56,8 +75,11 @@
             try {
                 const body = await res.clone().json();
                 const list = body && body.result && body.result.addons;
-                if (Array.isArray(list) && !list.some(ours)) {
-                    list.push(state.descriptor);
+                if (Array.isArray(list) && list.some(ours)) remember(list);
+                else if (Array.isArray(list)) {
+                    // back where you keep it, else at the end
+                    const at = state.after === "" ? 0 : list.findIndex((a) => a && typeof a.transportUrl === "string" && hash(a.transportUrl) === state.after) + 1;
+                    list.splice(at > 0 || state.after === "" ? at : list.length, 0, state.descriptor);
                     return new Response(JSON.stringify(body), { status: res.status, statusText: res.statusText, headers: res.headers });
                 }
             } catch (e) { /* not JSON: passed on as it is */ }
@@ -260,11 +282,11 @@
         const installed = addons.find((a) => a.transportUrl === ADDON_URL);
         if (!settings.listsInStremio) {
             if (installed) { ourAction = true; coreDispatch({ action: "Ctx", args: { action: "UninstallAddon", args: installed } }); ourAction = false; }
-            await runInWorker(workerSide, ADDON_BASE, null).catch(() => {});
+            await runInWorker(workerSide, ADDON_BASE, null, load("addonPlace", null)).catch(() => {});
             return false;
         }
         const d = descriptor();
-        await runInWorker(workerSide, ADDON_BASE, d);
+        await runInWorker(workerSide, ADDON_BASE, d, load("addonPlace", null));
         ourAction = true;
         if (!installed) coreDispatch({ action: "Ctx", args: { action: "InstallAddon", args: d } });
         else if (installed.manifest.version !== d.manifest.version || load("addonPrint", "") !== fingerprint(JSON.stringify(d.manifest))) {
@@ -279,8 +301,48 @@
     // the Board fetched the addon's rows before the plugin was there to answer, or what it offers changed: ask again.
     // Stremio keeps a row it already has (even a failed one) when asked to load the same one again, so fresh
     // (your lists changed, or a row failed) unloads the Board first.
+    // where you are on the Board: its scroll, and each row's (by title)
+    function boardScroll() {
+        const rows = [...document.querySelectorAll('[class*="board-row"]')].filter((r) => r.offsetParent);
+        const page = rows[0] && rows[0].closest('[class*="board-content"]');
+        if (!page) return null;
+        const left = new Map(), before = new WeakSet();
+        for (const r of rows) {
+            const items = r.querySelector('[class*="meta-items-container"]');
+            const title = r.querySelector('[class*="header"]');
+            if (items) before.add(items);
+            if (items && title && items.scrollLeft > 0) left.set(title.textContent, items.scrollLeft);
+        }
+        return { top: page.scrollTop, left, before };
+    }
+    // put it back while the rows come back in: a few seconds at most, and never against you scrolling
+    function restoreBoardScroll(saved) {
+        if (!saved) return;
+        const until = Date.now() + 4000;
+        let stopped = false;
+        const stop = () => { stopped = true; };
+        const events = ["wheel", "keydown", "pointerdown", "touchstart"];
+        for (const ev of events) window.addEventListener(ev, stop, { capture: true, once: true, passive: true });
+        // a row Stremio draws again is a new element, at its start
+        const done = new WeakSet();
+        const step = () => {
+            if (stopped || Date.now() > until) { for (const ev of events) window.removeEventListener(ev, stop, { capture: true }); return; }
+            const rows = [...document.querySelectorAll('[class*="board-row"]')].filter((r) => r.offsetParent);
+            const page = rows[0] && rows[0].closest('[class*="board-content"]');
+            if (page && page.scrollTop !== saved.top && page.scrollHeight - page.clientHeight >= saved.top) page.scrollTop = saved.top;
+            for (const r of rows) {
+                const items = r.querySelector('[class*="meta-items-container"]');
+                const title = r.querySelector('[class*="header"]');
+                const want = title && saved.left.get(title.textContent);
+                if (!want || !items || done.has(items) || saved.before.has(items)) continue;
+                if (items.scrollWidth - items.clientWidth >= want) { items.scrollLeft = want; done.add(items); }
+            }
+            requestAnimationFrame(step);
+        };
+        requestAnimationFrame(step);
+    }
     function reloadBoard(fresh = false, tries = 3) {
-        if (fresh) coreDispatch({ action: "Unload" }, "board");
+        if (fresh) { restoreBoardScroll(boardScroll()); coreDispatch({ action: "Unload" }, "board"); }
         coreDispatch({ action: "Load", args: { model: "CatalogsWithExtra", args: { extra: [] } } }, "board");
         // a row asked for just before the plugin answered fails: ask again, a few times at most
         if (tries > 0) setTimeout(() => coreState("board").then((b) => {
@@ -303,6 +365,8 @@
         const wrapped = function (action, ...rest) {
             try {
                 const a = action && action.action === "Ctx" && action.args;
+                // you moved, hid or renamed a row in Content: remember it as it is
+                if (!ourAction && a && /^UpdateContent(Position|Visibility|Title)$/.test(a.action)) setTimeout(syncContentPlaces, 500);
                 if (!ourAction && a && a.action === "UninstallAddon" && a.args && a.args.transportUrl === ADDON_URL) {
                     log.info("the MyAnimeList addon was uninstalled on the Addons page: turning off Your lists in Stremio");
                     setTimeout(() => setSetting("listsInStremio", false), 0);
@@ -314,19 +378,152 @@
         wrapped.__stremiomal = true;
         core.dispatch = wrapped;
     }
+    // --- your places for the MAL rows in Stremio's Content settings (accounts that have them)
+    // Stremio saves Content's order by each row's number in the list of all addons' catalogs. When a catalog comes or goes
+    // (a Board row turned on or off, an addon updated) the numbers shift and saved places land on the wrong rows.
+    // So StremioMAL remembers which row was above each MAL row, and when the set of rows changes it puts the MAL rows back
+    // with Content's own move. Only MAL rows are moved. When only the order changed, that was you (or another device):
+    // it is remembered, never undone. Rows are remembered by a hash, so no addon address is stored.
+    const placeHash = (s) => {
+        let h1 = 0x811c9dc5, h2 = 0x01000193;
+        for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); h1 = Math.imul(h1 ^ c, 16777619); h2 = Math.imul(h2 ^ c, 2246822519); }
+        return (h1 >>> 0).toString(36) + (h2 >>> 0).toString(36);
+    };
+    let placesBusy = false, placesAgain = false;
+    const ourEntry = (e) => e && e.addon && e.addon.manifest && e.addon.manifest.id === ADDON_ID;
+    // { [profile]: { rows: hash of every row's key, above: { row: row above, "" when first }, hidden: { row: bool }, title: { row: title|null } } }
+    const loadPlaces = () => { const p = load("contentPlaces2", null); return p && typeof p === "object" ? p : {}; };
+    async function contentNow() {
+        const ctx = await coreState("ctx");
+        const all = (ctx && Array.isArray(ctx.contentSettings)) ? ctx.contentSettings : null;
+        if (!all || !all.length) return null;
+        const profiles = Array.isArray(ctx.userProfiles) ? ctx.userProfiles : [];
+        const selected = profiles.find((p) => p && p.selected);
+        const user = ctx.profile && ctx.profile.auth && ctx.profile.auth.user;
+        const profile = (selected && selected._id) || (user && user._id);
+        if (!profile) return null;
+        const groups = new Map();
+        for (const e of all) { if (!groups.has(e.group)) groups.set(e.group, []); groups.get(e.group).push(e); }
+        for (const g of groups.values()) g.sort((a, b) => a.position - b.position);
+        const ties = [...groups.values()].some((g) => g.some((e, i) => i > 0 && g[i - 1].position === e.position));
+        const rows = placeHash(all.map((e) => e.key).sort().join("\n"));
+        return { profile, groups, rows, ties };
+    }
+    const placeMove = (key, position) => { ourAction = true; coreDispatch({ action: "Ctx", args: { action: "UpdateContentPosition", args: { key, position } } }); ourAction = false; };
+    const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+    // the order a group should have: other rows as they are, each remembered MAL row right below the row it was below
+    function wantedOrder(g, mem) {
+        const h = (e) => placeHash(e.key);
+        const present = new Set(g.map(h));
+        // a row above that is gone: the row that was above that one, and so on
+        const aboveOf = (id) => {
+            let a = mem.above[id];
+            for (let n = 0; n < 50 && a && !present.has(a) && a in mem.above; n++) a = mem.above[a];
+            return a === "" || present.has(a) ? a : undefined;
+        };
+        const placed = g.filter((e) => !ourEntry(e) || aboveOf(h(e)) === undefined);
+        const todo = g.filter((e) => !placed.includes(e));
+        const wasHere = new Set(mem.seen || []);
+        while (todo.length) {
+            // a row whose row above is already placed; rows that were already here before the ones coming back
+            const ready = todo.filter((e) => { const a = aboveOf(h(e)); return a === "" || !todo.some((t) => h(t) === a); });
+            if (!ready.length) { placed.push(...todo); break; }
+            const e = ready.find((x) => wasHere.has(h(x))) || ready[0];
+            todo.splice(todo.indexOf(e), 1);
+            const a = aboveOf(h(e));
+            placed.splice(a === "" ? 0 : placed.findIndex((x) => h(x) === a) + 1, 0, e);
+        }
+        return placed.map((e) => e.key);
+    }
+    async function restorePlaces(now, mem) {
+        if (now.ties) {
+            // rows sharing a number: Content's move numbers them from its own order, so let it do that first
+            for (const g of now.groups.values()) if (g.some((e, i) => i > 0 && g[i - 1].position === e.position)) placeMove(g[0].key, 0);
+            await pause(300);
+            now = await contentNow();
+            if (!now) return;
+        }
+        for (const [name, start] of now.groups) {
+            const want = wantedOrder(start, mem);
+            for (let n = 0; n < want.length + 5; n++) {
+                const cur = now.groups.get(name).map((e) => e.key);
+                const i = cur.findIndex((k, j) => k !== want[j]);
+                if (i < 0) break;
+                // the MAL row that belongs here, or the MAL row that belongs further down; never another addon's row
+                const byKey = new Map(now.groups.get(name).map((e) => [e.key, e]));
+                const key = ourEntry(byKey.get(want[i])) ? want[i] : cur[i];
+                if (!ourEntry(byKey.get(key))) break;
+                placeMove(key, want.indexOf(key));
+                await pause(200);
+                now = await contentNow();
+                if (!now || !now.groups.has(name)) return;
+            }
+        }
+        // hidden and renamed rows are saved by the same numbers, so they can land on the wrong row too
+        for (const g of now.groups.values()) for (const e of g) {
+            const id = placeHash(e.key);
+            if (!ourEntry(e) || !(id in mem.above)) continue;
+            if (id in mem.hidden && !!mem.hidden[id] !== !!e.hidden) { ourAction = true; coreDispatch({ action: "Ctx", args: { action: "UpdateContentVisibility", args: { key: e.key, state: !mem.hidden[id] } } }); ourAction = false; }
+            if (id in mem.title && (mem.title[id] || null) !== (e.title || null)) { ourAction = true; coreDispatch({ action: "Ctx", args: { action: "UpdateContentTitle", args: { key: e.key, title: mem.title[id] || null } } }); ourAction = false; }
+        }
+        await pause(300);
+    }
+    async function syncContentPlaces() {
+        if (placesBusy) { placesAgain = true; return; }
+        placesBusy = true;
+        try {
+            let now = await contentNow();
+            if (!now) return;
+            const all = loadPlaces();
+            const mem = all[now.profile];
+            if (mem && mem.rows !== now.rows) {
+                await restorePlaces(now, mem);
+                // and save it to your account as it is now: an order saved for the old rows would land on the wrong rows
+                // the next time Stremio starts
+                ourAction = true; coreDispatch({ action: "Ctx", args: { action: "PushContentSettingsToAPI" } }); ourAction = false;
+                now = await contentNow();
+                if (!now) return;
+            }
+            // note where every MAL row is now
+            const next = mem || { above: {}, hidden: {}, title: {} };
+            next.seen = [];
+            for (const g of now.groups.values()) g.forEach((e, i) => {
+                if (!ourEntry(e)) return;
+                const id = placeHash(e.key);
+                next.seen.push(id);
+                next.above[id] = i === 0 ? "" : placeHash(g[i - 1].key);
+                next.hidden[id] = !!e.hidden;
+                next.title[id] = e.title || null;
+            });
+            next.rows = now.rows;
+            all[now.profile] = next;
+            store("contentPlaces2", all);
+        } catch (e) {
+            log.debug("Content places:", e);
+        } finally {
+            placesBusy = false;
+            if (placesAgain) { placesAgain = false; setTimeout(syncContentPlaces, 300); }
+        }
+    }
+    // after the addon changes, once Stremio has redone Content
+    const syncPlacesSoon = () => { setTimeout(syncContentPlaces, 1000); setTimeout(syncContentPlaces, 4000); };
+
     async function startAddon() {
-        window.__stremiomalAddon = { handle: handleAddonRequest };
+        window.__stremiomalAddon = { handle: handleAddonRequest, place: (after) => { if (typeof after === "string") store("addonPlace", after); return null; } };
         try {
             await ensureAddon();
             addonReady = true;
             watchUninstall();
             reloadBoard();
+            syncPlacesSoon();
+            // your own moves in Content are noted when you leave the page
+            window.addEventListener("hashchange", () => setTimeout(syncContentPlaces, 500));
         } catch (e) {
             problem("Your lists can't be shown in Stremio", "This version of Stremio doesn't let StremioMAL in. Tracking still works.", e);
         }
         onSettings((keys) => {
             if (!keys.some((k) => k === "listsInStremio" || k === "searchCatalog" || k.startsWith("row"))) return;
-            ensureAddon().then(() => reloadBoard()).catch((e) => log.warn("couldn't update the MyAnimeList addon:", e));
+            ensureAddon().then(() => { reloadBoard(); syncPlacesSoon(); }).catch((e) => log.warn("couldn't update the MyAnimeList addon:", e));
         });
         // lists changed (an update, Undo, a menu): the Board shows it now when it's open, else next time it's opened
         let boardStale = false, boardTimer = null;
@@ -345,6 +542,6 @@
             listsChanged();
             if (signedIn() === wasSignedIn) return;
             wasSignedIn = signedIn();
-            ensureAddon().then(() => reloadBoard()).catch((e) => log.warn("couldn't update the MyAnimeList addon:", e));
+            ensureAddon().then(() => { reloadBoard(); syncPlacesSoon(); }).catch((e) => log.warn("couldn't update the MyAnimeList addon:", e));
         });
     }
