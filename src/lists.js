@@ -27,7 +27,30 @@
     }
     function listsChanged() {
         lists.clear();
+        // they carry your status and score too
+        malPages.clear();
         for (const fn of listListeners) { try { fn(); } catch (e) { log.error(e); } }
+    }
+
+    // MAL's own lists, a page at a time, in MAL's order. Adult titles are left out, as on MAL's site
+    const MAL_LIST_TTL = 3 * 60 * 60 * 1000, MAL_PAGE = 100;
+    const malPages = new Map(); // "key:offset" -> { at, items } or { loading }
+    async function fetchMalList(list, offset) {
+        const fields = signedIn() ? BASE_FIELDS + ",my_list_status" : BASE_FIELDS;
+        const r = list.user
+            ? await mal("GET", "/anime/suggestions", { needsUser: true, query: { limit: MAL_PAGE, offset, fields } })
+            : await mal("GET", "/anime/ranking", { query: { ranking_type: list.key, limit: MAL_PAGE, offset, fields } });
+        return (r && r.data) || [];
+    }
+    async function getMalList(list, offset) {
+        const k = list.key + ":" + offset;
+        const c = malPages.get(k);
+        if (c && c.items && Date.now() - c.at < MAL_LIST_TTL) return c.items;
+        if (c && c.loading) return c.loading;
+        const loading = fetchMalList(list, offset).then((items) => { malPages.set(k, { at: Date.now(), items }); return items; },
+            (e) => { malPages.delete(k); throw e; });
+        malPages.set(k, { loading });
+        return loading;
     }
 
     // one title, with your list status, fresh from MAL

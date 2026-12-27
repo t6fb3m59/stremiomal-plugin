@@ -15,6 +15,9 @@ Rows, Discover and Search in Stremio come from addons, so StremioMAL adds one: *
 - It's kept on this device only. StremioMAL keeps it out of what Stremio saves to your account, so your other devices never get an addon they can't use.
 - If you're signed in to a Stremio account, its rows come after your other addons' rows on the Board.
 - On the Addons page it shows "Installed via plugin" instead of Uninstall, Share and Configure: the plugin looks after it. Change it, or turn it off ("Your lists in Stremio"), in StremioMAL's settings.
+- Its catalogs have their own type, MyAnimeList, so they don't mix with other addons' anime catalogs. The MAL entry in the side menu opens them as a tab of their own: Stremio's type menu is hidden there. Picking a MAL list in Discover stays ordinary Discover.
+- Besides your lists, it has MAL's own: its rankings (Top Airing, Top Upcoming, Top Anime, Top TV Series, Top Movies, Top OVAs, Top Specials, Most Popular, Most Favorited) and, signed in, Suggested for you. They come straight from MAL's API in MAL's order, a page at a time, kept for a few hours. Signed out, the rankings still show, with StremioMAL's client ID. Adult titles are left out, as on MAL's site, and from MAL Search too.
+- Stremio only leaves a catalog off the Board when it needs a choice made first. So your lists without a Board row need a sort, and MAL's lists without one need "MAL's order", their only option, hidden on the MAL tab.
 - Titles use the Kitsu addon's IDs when it's installed, else IMDb IDs where the mapping data has one, so your stream addons can find them. Titles with neither get a basic page from StremioMAL.
 
 ## Tracking

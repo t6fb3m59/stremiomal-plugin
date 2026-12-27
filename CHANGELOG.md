@@ -2,6 +2,24 @@
 
 All notable changes to this project are listed here. Versions follow [SemVer](https://semver.org); the release notes on GitHub carry the details.
 
+## 0.2.0 (2026-12-28)
+
+Added:
+
+- MAL's own lists: Top Airing, Top Upcoming, Top Anime, Top TV Series, Top Movies, Top OVAs, Top Specials, Most Popular and Most Favorited, in MAL's order, and Suggested for you when you're signed in. Each has a Board row toggle; Top Airing and Suggested for you are on by default. Signed out, the MAL tab opens MAL's lists instead of the settings.
+- A Format filter (TV, Movie, OVA, ONA, Special, Music) on your lists.
+
+Changed:
+
+- The MAL tab shows only MAL: its catalogs have their own type, so other addons' anime catalogs (Kitsu's) are no longer listed there, and Stremio's type menu is hidden on it.
+- Search is now "MAL Search" and leaves out adult titles, as MAL's site does.
+
+Fixed:
+
+- Picking a MAL list in Discover no longer switches to the MAL tab.
+- The Board shows list changes right away. Before, it kept the old rows until Stremio restarted.
+- A MAL row or the MAL tab no longer shows "Failed to fetch" after Stremio starts or reloads.
+
 ## 0.1.0 (2026-12-23)
 
 First release:

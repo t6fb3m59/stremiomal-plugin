@@ -6,6 +6,14 @@
     const ADDON_BASE = "https://stremiomal.invalid/";
     const ADDON_URL = ADDON_BASE + "manifest.json";
     const ADDON_ID = "community.stremiomal";
+    // a type of our own: under "anime", Discover would list other addons' catalogs (Kitsu's) next to the MAL lists
+    const CATALOG_TYPE = "MyAnimeList";
+    const FORMAT_EXTRA = "Format", ORDER_EXTRA = "Order", MAL_ORDER = "MAL's order";
+    // MAL's media types, as the Format filter groups them
+    const FORMATS = [
+        { label: "TV", types: ["tv"] }, { label: "Movie", types: ["movie"] }, { label: "OVA", types: ["ova"] },
+        { label: "ONA", types: ["ona"] }, { label: "Special", types: ["special", "tv_special"] }, { label: "Music", types: ["music"] },
+    ];
     const KITSU_ADDON_ID = "community.anime.kitsu";
     const KITSU_ADDON_URL = "https://anime-kitsu.strem.fun/manifest.json";
     const GENRES = ["Action", "Adventure", "Avant Garde", "Award Winning", "Boys Love", "Comedy", "Drama", "Ecchi", "Fantasy", "Girls Love",
@@ -112,27 +120,43 @@
         return addons;
     }
 
+    // a catalog of MAL's own: its rankings, or its suggestions for you
+    const malListId = (l) => (l.user ? "mal-" : "mal-top-") + l.key;
+    const malListFor = (id) => MAL_LISTS.find((l) => malListId(l) === id);
+    // public lists need a client ID, built in or your own
+    const malListsShown = () => MAL_LISTS.filter((l) => (l.user ? signedIn() : signedIn() || !!clientId()));
+
     function manifest() {
-        // your lists once signed in (until then only search), all of them in Discover. Lists without a Board row
-        // require a sort: Stremio leaves catalogs with a required extra off the Board, and Discover picks the first
-        // option, so the default sort leads.
+        // your lists once signed in, then MAL's own. Lists without a Board row require a choice: Stremio leaves
+        // catalogs with a required extra off the Board, and Discover picks the first option, so the default leads.
+        // MAL's lists have only their own order: a one-option choice, hidden on the MAL tab.
         const sorts = [...SORTS].sort((a, b) => (b.value === settings.rowSort) - (a.value === settings.rowSort)).map((x) => x.label);
         const catalogs = STATUSES.filter(() => signedIn()).map((s) => {
             const onBoard = settings[rowKey(s.key)];
             return {
-                type: "anime", id: "mal-" + s.key.replace(/_/g, "-"), name: "MAL " + s.label,
-                extra: [{ name: "genre", options: GENRES }, { name: "sort", options: sorts, isRequired: !onBoard }, { name: "skip" }],
-                extraSupported: ["genre", "sort", "skip"],
+                type: CATALOG_TYPE, id: "mal-" + s.key.replace(/_/g, "-"), name: "MAL " + s.label,
+                extra: [{ name: "genre", options: GENRES }, { name: FORMAT_EXTRA, options: FORMATS.map((f) => f.label) },
+                    { name: "sort", options: sorts, isRequired: !onBoard }, { name: "skip" }],
+                extraSupported: ["genre", FORMAT_EXTRA, "sort", "skip"],
                 ...(onBoard ? {} : { extraRequired: ["sort"] }),
             };
         });
-        if (settings.searchCatalog) catalogs.push({ type: "anime", id: "mal-search", name: "MyAnimeList", extra: [{ name: "search", isRequired: true }], extraSupported: ["search"], extraRequired: ["search"] });
+        for (const l of malListsShown()) {
+            const onBoard = settings[rowKey(malListKey(l.key))];
+            catalogs.push({
+                type: CATALOG_TYPE, id: malListId(l), name: "MAL " + l.label,
+                extra: [...(onBoard ? [] : [{ name: ORDER_EXTRA, options: [MAL_ORDER], isRequired: true }]), { name: "skip" }],
+                extraSupported: [...(onBoard ? [] : [ORDER_EXTRA]), "skip"],
+                ...(onBoard ? {} : { extraRequired: [ORDER_EXTRA] }),
+            });
+        }
+        if (settings.searchCatalog) catalogs.push({ type: CATALOG_TYPE, id: "mal-search", name: "MAL Search", extra: [{ name: "search", isRequired: true }], extraSupported: ["search"], extraRequired: ["search"] });
         const resources = ["catalog"];
         if (!kitsuInstalled) resources.push({ name: "meta", types: ["series", "movie"], idPrefixes: ["mal"] });
         return {
             id: ADDON_ID, name: "MyAnimeList", logo: LOGO,
-            description: "Your MyAnimeList lists, from the StremioMAL plugin for Stremio Enhanced. The plugin installs and updates it on this device only: change it in the plugin's settings.",
-            types: ["anime", "series", "movie"], resources, catalogs, idPrefixes: kitsuInstalled ? [] : ["mal"],
+            description: "Your MyAnimeList lists and MAL's own (Top Airing, Most Popular and more), from the StremioMAL plugin for Stremio Enhanced. The plugin installs and updates it on this device only: change it in the plugin's settings.",
+            types: [CATALOG_TYPE, "series", "movie"], resources, catalogs, idPrefixes: kitsuInstalled ? [] : ["mal"],
             behaviorHints: { configurable: false, configurationRequired: false }, version: VERSION,
         };
     }
@@ -145,7 +169,7 @@
         if (imdb) return "tt" + String(imdb).padStart(7, "0");
         return "mal:" + node.id;
     };
-    function metaPreview(node, listStatus) {
+    function metaPreview(node, listStatus, rank) {
         const year = node.start_date ? node.start_date.slice(0, 4) : node.start_season ? String(node.start_season.year) : "";
         const status = listStatus ? describeEntry(listStatus, node.num_episodes || 0) : "";
         return {
@@ -153,7 +177,7 @@
             poster: node.main_picture && (node.main_picture.large || node.main_picture.medium), posterShape: "poster",
             genres: (node.genres || []).map((g) => g.name), releaseInfo: year,
             // MAL's score isn't an IMDb rating, so it goes with the text, not under Stremio's IMDb badge
-            description: [status && status + ".", listStatus && listStatus.score && "Your score: " + listStatus.score + ".",
+            description: [rank && "#" + rank + " on MAL.", status && status + ".", listStatus && listStatus.score && "Your score: " + listStatus.score + ".",
                 node.mean && "Average on MAL: " + node.mean + ".", node.synopsis].filter(Boolean).join(" "),
         };
     }
@@ -176,13 +200,22 @@
         if (id === "mal-search") {
             const q = (extra.search || "").trim();
             if (q.length < 3) return { metas: [] };
-            const r = await mal("GET", "/anime", { query: { q: q.slice(0, 64), limit: 50, nsfw: "true", fields: BASE_FIELDS } });
+            const r = await mal("GET", "/anime", { query: { q: q.slice(0, 64), limit: 50, fields: BASE_FIELDS } });
             return { metas: ((r && r.data) || []).map((d) => metaPreview(d.node, null)) };
+        }
+        const list = malListFor(id);
+        if (list) {
+            if (!malListsShown().includes(list)) return { metas: [] };
+            const skip = Math.max(0, parseInt(extra.skip, 10) || 0);
+            const items = await getMalList(list, skip);
+            return { metas: items.map((d) => metaPreview(d.node, d.node.my_list_status || null, d.ranking && d.ranking.rank)) };
         }
         const status = id.replace(/^mal-/, "").replace(/-/g, "_");
         if (!STATUSES.some((s) => s.key === status) || !signedIn()) return { metas: [] };
         let items = await getList(status);
         if (extra.genre) items = items.filter((it) => (it.node.genres || []).some((g) => g.name === extra.genre));
+        const format = FORMATS.find((f) => f.label === extra[FORMAT_EXTRA]);
+        if (format) items = items.filter((it) => format.types.includes(it.node.media_type));
         const sort = (SORTS.find((s) => s.label === extra.sort) || {}).value || settings.rowSort;
         items = [...items].sort(SORTERS[sort] || SORTERS.updated);
         const skip = Math.max(0, parseInt(extra.skip, 10) || 0);
@@ -243,8 +276,24 @@
         log.info(installed ? "MyAnimeList addon up to date" : "MyAnimeList addon installed");
         return true;
     }
-    // the Board fetched the addon's rows before the plugin was there to answer: ask again
-    function reloadBoard() { coreDispatch({ action: "Load", args: { model: "CatalogsWithExtra", args: { extra: [] } } }, "board"); }
+    // the Board fetched the addon's rows before the plugin was there to answer, or what it offers changed: ask again.
+    // Stremio keeps a row it already has (even a failed one) when asked to load the same one again, so fresh
+    // (your lists changed, or a row failed) unloads the Board first.
+    function reloadBoard(fresh = false, tries = 3) {
+        if (fresh) coreDispatch({ action: "Unload" }, "board");
+        coreDispatch({ action: "Load", args: { model: "CatalogsWithExtra", args: { extra: [] } } }, "board");
+        // a row asked for just before the plugin answered fails: ask again, a few times at most
+        if (tries > 0) setTimeout(() => coreState("board").then((b) => {
+            const failed = ((b && b.catalogs) || []).some((r) => r && r.addon && r.addon.manifest && r.addon.manifest.id === ADDON_ID
+                && r.content && r.content.type === "Err" && /fetch/i.test(String(r.content.content)));
+            if (failed) reloadBoard(true, tries - 1);
+        }), 1500);
+        // and a MAL list open in Discover (Stremio reloaded on the MAL tab, say)
+        if (onOurDiscover()) coreState("discover").then((d) => {
+            const request = d && d.selected && d.selected.request;
+            if (request && request.base === ADDON_URL) coreDispatch({ action: "Load", args: { model: "CatalogWithFilters", args: { request } } }, "discover");
+        });
+    }
 
     // removing the addon on the Addons page turns the setting off, instead of the plugin putting it back
     function watchUninstall() {
@@ -258,7 +307,7 @@
                     log.info("the MyAnimeList addon was uninstalled on the Addons page: turning off Your lists in Stremio");
                     setTimeout(() => setSetting("listsInStremio", false), 0);
                 }
-                if (a && (a.action === "InstallAddon" || a.action === "UninstallAddon") && a.args && a.args.manifest && a.args.manifest.id === KITSU_ADDON_ID) setTimeout(() => ensureAddon().then(reloadBoard).catch(() => {}), 500);
+                if (a && (a.action === "InstallAddon" || a.action === "UninstallAddon") && a.args && a.args.manifest && a.args.manifest.id === KITSU_ADDON_ID) setTimeout(() => ensureAddon().then(() => reloadBoard(true)).catch(() => {}), 500);
             } catch (e) { /* never in Stremio's way */ }
             return original.call(this, action, ...rest);
         };
@@ -277,7 +326,7 @@
         }
         onSettings((keys) => {
             if (!keys.some((k) => k === "listsInStremio" || k === "searchCatalog" || k.startsWith("row"))) return;
-            ensureAddon().then(reloadBoard).catch((e) => log.warn("couldn't update the MyAnimeList addon:", e));
+            ensureAddon().then(() => reloadBoard()).catch((e) => log.warn("couldn't update the MyAnimeList addon:", e));
         });
         // lists changed (an update, Undo, a menu): the Board shows it now when it's open, else next time it's opened
         let boardStale = false, boardTimer = null;
@@ -285,10 +334,10 @@
         listListeners.push(() => {
             if (!onBoard()) { boardStale = true; return; }
             clearTimeout(boardTimer);
-            boardTimer = setTimeout(reloadBoard, 300);
+            boardTimer = setTimeout(() => reloadBoard(true), 300);
         });
         window.addEventListener("hashchange", () => {
-            if (boardStale && onBoard()) { boardStale = false; reloadBoard(); }
+            if (boardStale && onBoard()) { boardStale = false; reloadBoard(true); }
         });
         // signing in or out changes the rows the addon offers
         let wasSignedIn = signedIn();
@@ -296,6 +345,6 @@
             listsChanged();
             if (signedIn() === wasSignedIn) return;
             wasSignedIn = signedIn();
-            ensureAddon().then(reloadBoard).catch((e) => log.warn("couldn't update the MyAnimeList addon:", e));
+            ensureAddon().then(() => reloadBoard()).catch((e) => log.warn("couldn't update the MyAnimeList addon:", e));
         });
     }

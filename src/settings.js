@@ -8,6 +8,20 @@
     ];
     const statusLabel = (s) => (STATUSES.find((x) => x.key === s) || { label: s }).label;
     const rowKey = (status) => "row_" + status;
+    // MAL's own lists, in MAL's order: its rankings (key: ranking_type) and its suggestions for you
+    const MAL_LISTS = [
+        { key: "suggested", label: "Suggested for you", user: true, board: true },
+        { key: "airing", label: "Top Airing", board: true },
+        { key: "upcoming", label: "Top Upcoming" },
+        { key: "all", label: "Top Anime" },
+        { key: "tv", label: "Top TV Series" },
+        { key: "movie", label: "Top Movies" },
+        { key: "ova", label: "Top OVAs" },
+        { key: "special", label: "Top Specials" },
+        { key: "bypopularity", label: "Most Popular" },
+        { key: "favorite", label: "Most Favorited" },
+    ];
+    const malListKey = (key) => "mal_" + key;
 
     const percentOptions = (values) => values.map((v) => ({ label: v + "%", value: String(v) }));
     const SORTS = [
@@ -21,14 +35,17 @@
         { key: "listsInStremio", type: "toggle", label: "Your lists in Stremio", def: true,
             description: "Shows your MAL lists in Stremio as an addon called MyAnimeList: rows on the Board, in Discover and in Search. It only works with this plugin, so it stays on this device: it isn't saved to your Stremio account, and your other devices never see it." },
         ...STATUSES.map((s) => ({ key: rowKey(s.key), type: "toggle", label: "Board row: " + s.label, def: s.key === "watching" || s.key === "plan_to_watch",
-            description: "Show your " + s.label + " list as a row on the Board. Discover always has all your lists." })),
+            description: "Show your " + s.label + " list as a row on the Board. The MAL tab always has all your lists." })),
+        ...MAL_LISTS.map((l) => ({ key: rowKey(malListKey(l.key)), type: "toggle", label: "Board row: MAL " + l.label, def: !!l.board,
+            description: l.user ? "MyAnimeList's suggestions for you, from your list, as a row on the Board. Only when you're signed in."
+                : "MyAnimeList's " + l.label + " list as a row on the Board, in MAL's order. The MAL tab always has it." })),
         { key: "rowSort", type: "select", label: "Sort lists by", def: "updated",
             options: SORTS,
-            description: "The order of the rows on the Board. Discover lets you pick another order." },
+            description: "The order of your lists' rows on the Board. The MAL tab lets you pick another order." },
         { key: "searchCatalog", type: "toggle", label: "Search MyAnimeList", def: true,
-            description: "Adds a MyAnimeList row to Stremio's search results." },
+            description: "Adds a MAL Search row to Stremio's search results." },
         { key: "navTab", type: "toggle", label: "MyAnimeList in the side menu", def: true,
-            description: "A MyAnimeList entry under Library that opens your lists in Discover." },
+            description: "A MAL entry under Library that opens your lists and MAL's own (Top Airing, Most Popular and more)." },
         { key: "markAt", type: "select", label: "Count an episode once you're past", def: "70",
             options: [...percentOptions([70, 80, 90]), { label: "Its end", value: "end" }],
             description: "How far into an episode you need to be before it updates your list. 70% is where Stremio marks an episode watched." },
