@@ -26,6 +26,11 @@
  color:var(--foreground-color-primary,#fff);background-color:var(--surface-background-color,rgba(255,255,255,.05))}
 [data-smal-menu] .smal-scores button:hover{background-color:color-mix(in srgb,var(--foreground-color-primary,#fff) 10%,transparent)}
 [data-smal-menu] .smal-scores button.smal-on{background-color:var(--action-background-color,rgb(123,91,245));color:var(--action-foreground-color,#fff);font-weight:600}
+/* a menu taller than the screen scrolls */
+[data-smal-menu]>[role="menu"]{max-height:calc(100vh - 16px);overflow-y:auto}
+/* touch: scores in two rows, and buttons big enough for a finger */
+@media (hover:none){[data-smal-menu] .smal-scores{flex-wrap:wrap}[data-smal-menu] .smal-scores button{flex-basis:17%;height:44px}
+ [data-smal-menu] .smal-step button{width:44px;height:44px;line-height:44px}}
 [data-smal-menu] .smal-scores button:focus-visible{outline:var(--focus-outline-size,2px) solid var(--foreground-color-primary,#fff);outline-offset:1px}
 `;
     const MENU_ICONS = {
@@ -57,6 +62,8 @@
     let openMenuEl = null;
     function closeMenu() { if (openMenuEl) { if (openMenuEl.smalCleanup) openMenuEl.smalCleanup(); openMenuEl.remove(); openMenuEl = null; } }
     window.addEventListener("hashchange", closeMenu);
+    // the device's back button closes the menu first
+    window.addEventListener("enhanced-android-back", (e) => { if (openMenuEl && !e.defaultPrevented) { e.preventDefault(); closeMenu(); } });
 
     // targets: [{ malId, season }] (several for a series split by season); at: { x, y } or an element to open under
     // episode: an episode number to offer "Set progress to episode N"
