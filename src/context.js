@@ -97,8 +97,10 @@
             const r = resolveVideo(video.id, videos);
             if (!r) return;
             nextNode(() => row.querySelector('[class*="menu-container-"]'), row).then((menu) => {
-                const label = "MyAnimeList: episode " + r.episode;
-                if (menu) addMenuOption(menu, '[class*="option-"][title]', label, () => { closeStremioMenu(); openMalMenu([{ malId: r.malId }], at, { episode: r.episode }); });
+                const now = phoneLayout() && signedIn();
+                const label = now ? "Set MyAnimeList to episode " + r.episode : "MyAnimeList: episode " + r.episode;
+                if (menu && now) addMenuOption(menu, '[class*="option-"][title]', label, () => { closeStremioMenu(); setEpisode(r.malId, r.episode); });
+                else if (menu) addMenuOption(menu, '[class*="option-"][title]', label, () => { closeStremioMenu(); openMalMenu([{ malId: r.malId }], at, { episode: r.episode }); });
                 else openMalMenu([{ malId: r.malId }], at, { episode: r.episode });
             });
             return;
