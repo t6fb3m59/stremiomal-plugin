@@ -11,6 +11,8 @@ Your MyAnimeList inside Stremio. StremioMAL is a [Stremio Enhanced](https://gith
 
 No middleman server: the plugin talks to MyAnimeList directly, and downloads the public ID mapping data it needs from GitHub. Your sign-in stays on your device. The only other piece is a one-file page on GitHub Pages that hands MyAnimeList's answer back to Stremio when you sign in.
 
+> **Phones, tablets and Android TV:** early support, through [Stremio Enhanced Android](https://github.com/t6fb3m59/stremio-enhanced-android), an unofficial port of Stremio Enhanced. Signing in to MyAnimeList opens a browser, which many TVs don't have.
+
 ## Features
 
 - **Your lists in Stremio:** your MAL lists show up as an addon called MyAnimeList: rows on the Board, a MAL tab in the side menu with only MAL in it (all five lists, with genre and format filters and sorting), and a MAL Search row in Search. Pick which lists get a Board row. Open any entry to play it with your own addons. The addon only exists on this device, next to the plugin: it isn't saved to your Stremio account.
@@ -20,7 +22,7 @@ No middleman server: the plugin talks to MyAnimeList directly, and downloads the
 - **Your list where you look:** a MyAnimeList button on every anime's page shows where it is on your list and changes it: status, episodes, score. Right-click a poster for the same menu, or an episode to set your progress to it. On a touch screen, hold your finger on it instead.
 - **Works with Kitsu and Cinemeta titles:** episodes played from the Kitsu anime addon or from Cinemeta (IMDb seasons) are matched to the right MAL entry and episode, including series MAL splits into several entries. On a Cinemeta series, the MyAnimeList button follows the season you pick when that season is exactly one MAL entry; otherwise it asks which part you mean. The mapping data is downloaded once when you install the plugin, then checked for changes daily, weekly or monthly (or never), with a button to check now. Unchanged data is never downloaded again.
 - **Nothing gets lost:** if MAL can't be reached, updates are kept and sent later, even after a restart.
-- **Fits small screens:** in a small window the menu is a sheet at the bottom, or at the side when the window is wide and low. The MAL tab sits in the bottom bar.
+- **Fits small windows:** the MAL tab sits in the bottom bar, and a menu taller than the window scrolls.
 - **Settings in Stremio:** a StremioMAL page in Stremio Enhanced's settings, with your account, the last update (and Undo), and the mapping data.
 
 ## Installation
@@ -29,6 +31,8 @@ No middleman server: the plugin talks to MyAnimeList directly, and downloads the
 2. Download `StremioMAL.plugin.js` from the [latest release](https://github.com/t6fb3m59/stremiomal-plugin/releases/latest).
 3. In Stremio, open Settings, go to Plugins and press **Open Plugins Folder**. Put the file there.
 4. Turn StremioMAL on in the plugin list. If it isn't listed, restart Stremio.
+
+On Android, open Settings, Plugins (under Stremio Enhanced), press **Add from a file** and pick the downloaded file.
 
 Stremio Enhanced offers updates as they come out.
 

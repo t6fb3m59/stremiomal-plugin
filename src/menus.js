@@ -33,7 +33,7 @@
  [data-smal-menu] .smal-step button{width:44px;height:44px;line-height:44px}}
 [data-smal-menu] .smal-scores button:focus-visible{outline:var(--focus-outline-size,2px) solid var(--foreground-color-primary,#fff);outline-offset:1px}
 `;
-    // Stremio's phone layouts get a sheet instead: at the bottom upright, at the side when it's on its side
+    // phones get a sheet instead: at the bottom upright, at the side when it's on its side
     const SHEET_CSS = `
 [data-smal-sheet]{position:fixed;inset:0;background:rgba(0,0,0,.5);animation:smal-fade 200ms ease-out}
 [data-smal-sheet]>.smal-box{position:absolute;box-sizing:border-box;overflow:hidden auto;overscroll-behavior:contain;scrollbar-width:none;outline:none;background:var(--modal-background-color,#0f0d20);color:var(--foreground-color-primary,#fff);font-family:inherit;font-size:15px}
@@ -62,8 +62,9 @@
 [data-smal-sheet] .smal-text{margin:0 0 8px;line-height:1.4}
 @media (prefers-reduced-motion:reduce){[data-smal-sheet],[data-smal-sheet]>.smal-box{animation:none!important}}
 `;
-    // the widths and heights where Stremio itself changes
-    const phoneLayout = () => (matchMedia("(max-width: 1000px) and (max-height: 500px) and (orientation: landscape)").matches ? "side" : matchMedia("(max-width: 640px)").matches ? "up" : "");
+    // the widths and heights where Stremio itself changes. A small desktop window keeps the pop-out
+    const onMobile = () => !!window.StremioEnhancedAPI && window.StremioEnhancedAPI.platform === "android";
+    const phoneLayout = () => (!onMobile() ? "" : matchMedia("(max-width: 1000px) and (max-height: 500px) and (orientation: landscape)").matches ? "side" : matchMedia("(max-width: 640px)").matches ? "up" : "");
     const MENU_ICONS = {
         dot: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="5" fill="currentColor"/></svg>',
         ring: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="5"/></svg>',
@@ -203,7 +204,7 @@
             // centred under a button; at the pointer for a right-click
             let x = r ? r.left + (r.width - w) / 2 : at.x, y = r ? r.bottom + 8 : at.y;
             x = Math.max(8, Math.min(x, innerWidth - w - 8));
-            if (y + h > innerHeight - 8) y = r ? Math.max(8, r.top - h - 8) : Math.max(8, innerHeight - h - 8);
+            if (y + h > innerHeight - 8) y = Math.max(8, Math.min(r ? r.top - h - 8 : Infinity, innerHeight - h - 8));
             box.style.left = x + "px"; box.style.top = y + "px";
         };
         // stay in place while open: the button's label can change, and the window can be resized, scrolled or moved

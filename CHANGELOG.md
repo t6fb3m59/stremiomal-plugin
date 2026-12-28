@@ -6,12 +6,12 @@ All notable changes to this project are listed here. Versions follow [SemVer](ht
 
 Added:
 
-- Fits small screens: the MyAnimeList menu is a sheet that covers less than half the screen, an episode's menu sets your progress at once, removing a title offers Undo, room for the MAL tab in the bottom bar, and the account's buttons under the name.
-- Early support for [Stremio Enhanced Android](https://github.com/t6fb3m59/stremio-enhanced-android), which is a pre-release for now.
+- Fits small windows: room for the MAL tab in the bottom bar, and the account's buttons under the name.
+- Early support for [Stremio Enhanced Android](https://github.com/t6fb3m59/stremio-enhanced-android), which is a pre-release for now. On a phone the MyAnimeList menu is a sheet that covers less than half the screen, an episode's menu sets your progress at once, and removing a title offers Undo.
 
 Fixed:
 
-- A MyAnimeList menu taller than the window scrolls instead of running off it.
+- A MyAnimeList menu taller than the window scrolls instead of running off it, and it stays in view when the window gets smaller.
 
 ## 0.2.1 (2026-12-28)
 
