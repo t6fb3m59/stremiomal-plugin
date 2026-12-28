@@ -2,6 +2,17 @@
 
 All notable changes to this project are listed here. Versions follow [SemVer](https://semver.org); the release notes on GitHub carry the details.
 
+## Unreleased
+
+Added:
+
+- Fits small screens: finger-sized buttons in the MyAnimeList menu, room for the MAL tab in the bottom bar, and the account's buttons under the name.
+- Early support for [Stremio Enhanced Android](https://github.com/t6fb3m59/stremio-enhanced-android), which is a pre-release for now.
+
+Fixed:
+
+- A MyAnimeList menu taller than the window scrolls instead of running off it.
+
 ## 0.2.1 (2026-12-28)
 
 Fixed:

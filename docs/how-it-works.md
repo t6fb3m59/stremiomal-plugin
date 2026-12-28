@@ -4,7 +4,7 @@ StremioMAL is one plugin file that runs inside Stremio Enhanced's window. It tal
 
 ## Signing in
 
-StremioMAL signs in with MAL's own sign-in page (OAuth 2.0 with PKCE). MAL sends back a one-time code that the plugin trades for tokens. The tokens stay in the plugin's storage on your computer. They're never in Stremio Enhanced's settings file, the console log or the debug output. Signing out forgets them.
+StremioMAL signs in with MAL's own sign-in page (OAuth 2.0 with PKCE). MAL sends back a one-time code that the plugin trades for tokens. The tokens stay in the plugin's storage on your device. They're never in Stremio Enhanced's settings file, the console log or the debug output. Signing out forgets them.
 
 MAL's page opens in your browser, where you may already be signed in to MAL. When you allow StremioMAL, MAL sends the browser to the sign-in page, `https://t6fb3m59.github.io/stremiomal/` ([its repo](https://github.com/t6fb3m59/stremiomal)). That page is one HTML file with a few lines of script: it opens `stremio:///?mal_code=...`, which Stremio Enhanced routes to the plugin, and takes the code out of the browser's history. The code works once, for a few minutes, and only together with a value from the sign-in request that the plugin keeps, and the plugin trades it within seconds. MAL only supports PKCE's plain method, so that value is also in MAL's page address in your browser's history.
 

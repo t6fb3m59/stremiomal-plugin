@@ -9,7 +9,7 @@ Your MyAnimeList inside Stremio. StremioMAL is a [Stremio Enhanced](https://gith
 
 ![The MyAnimeList menu on a title page in Stremio: status, episodes and score](docs/screenshot.png)
 
-No middleman server: the plugin talks to MyAnimeList directly, and downloads the public ID mapping data it needs from GitHub. Your sign-in stays on your computer. The only other piece is a one-file page on GitHub Pages that hands MyAnimeList's answer back to Stremio when you sign in.
+No middleman server: the plugin talks to MyAnimeList directly, and downloads the public ID mapping data it needs from GitHub. Your sign-in stays on your device. The only other piece is a one-file page on GitHub Pages that hands MyAnimeList's answer back to Stremio when you sign in.
 
 ## Features
 
@@ -17,9 +17,10 @@ No middleman server: the plugin talks to MyAnimeList directly, and downloads the
 - **MAL's own lists:** Top Airing, Top Upcoming, Top Anime, Top TV Series, Top Movies, Top OVAs, Top Specials, Most Popular and Most Favorited, in MAL's order, plus Suggested for you once you're signed in. They're in the MAL tab, and Top Airing and Suggested for you get a Board row by default. Like MAL's site, they leave out adult titles.
 - **Progress tracking:** once you're 70% into an episode (where Stremio marks it watched), its MAL entry is updated. Starting a show from Plan to watch or On hold moves it to Watching, the last episode moves it to Completed, and start and finish dates are filled in when they're empty. Undo is on the settings page; turn notifications to All for a pop-up with each update.
 - **A watched guard:** an episode only counts when enough of it actually played (60% by default), so skimming or jumping to the end doesn't mark it watched. Skipping an opening still counts, and so does fast playback. Watching in two sittings counts when it's the same file.
-- **Your list where you look:** a MyAnimeList button on every anime's page shows where it is on your list and changes it: status, episodes, score. Right-click a poster for the same menu, or an episode to set your progress to it.
+- **Your list where you look:** a MyAnimeList button on every anime's page shows where it is on your list and changes it: status, episodes, score. Right-click a poster for the same menu, or an episode to set your progress to it. On a touch screen, hold your finger on it instead.
 - **Works with Kitsu and Cinemeta titles:** episodes played from the Kitsu anime addon or from Cinemeta (IMDb seasons) are matched to the right MAL entry and episode, including series MAL splits into several entries. On a Cinemeta series, the MyAnimeList button follows the season you pick when that season is exactly one MAL entry; otherwise it asks which part you mean. The mapping data is downloaded once when you install the plugin, then checked for changes daily, weekly or monthly (or never), with a button to check now. Unchanged data is never downloaded again.
 - **Nothing gets lost:** if MAL can't be reached, updates are kept and sent later, even after a restart.
+- **Fits small screens:** the menu and settings fit a small window, and the MAL tab sits in the bottom bar.
 - **Settings in Stremio:** a StremioMAL page in Stremio Enhanced's settings, with your account, the last update (and Undo), and the mapping data.
 
 ## Installation
