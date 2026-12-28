@@ -17,6 +17,8 @@
 .smal-btn[disabled]{opacity:.5;cursor:default;pointer-events:none}
 .smal-btn:focus-visible{outline:var(--focus-outline-size,2px) solid var(--foreground-color-primary);outline-offset:2px}
 .smal-title{font-size:.8em;letter-spacing:.04em;text-transform:uppercase;color:color-mix(in srgb,var(--smal-fg) 55%,transparent)}
+/* phones: the buttons go under the name instead of squeezing it away */
+@media (max-width:640px){.smal-account{flex-wrap:wrap}.smal-account .smal-grow{flex-basis:calc(100% - 52px)}.smal-account .smal-btn{flex:1}}
 .smal a{color:inherit;text-decoration:underline;text-underline-offset:2px}
 `;
     let waiting = false, busyWith = "";
@@ -27,7 +29,7 @@
     function accountHtml() {
         if (signedIn()) {
             const u = auth.user || {};
-            return `<div class="smal-line">
+            return `<div class="smal-line smal-account">
   ${u.picture ? `<img class="smal-pic" src="${esc(u.picture)}" alt="">` : `<div class="smal-pic"></div>`}
   <div class="smal-grow"><div class="smal-strong">${esc(u.name || "Signed in")}</div><div class="smal-sub">Signed in to MyAnimeList</div></div>
   ${u.name ? `<button class="enhanced-button smal-btn" data-act="profile">Profile</button>` : ""}
