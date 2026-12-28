@@ -100,7 +100,7 @@
         };
         ensureStyle("smal-tab-style", 'html[data-smal-tab] [data-smal-hide]{display:none!important}');
         // a phone's bottom bar has no room for one more tab at full width: they share it
-        ensureStyle("smal-nav-style", '@media (max-width:640px) and (orientation:portrait){nav[class*="vertical-nav-bar"]:has([data-smal-nav])>a{flex-shrink:1;min-width:0}}');
+        ensureStyle("smal-nav-style", '@media (max-width:640px){nav[class*="vertical-nav-bar"]:has([data-smal-nav])>a{flex-shrink:1;min-width:0}}');
         const base = tick;
         tick = () => { watchNav(); base(); try { markMalTabMenus(); } catch (e) { log.debug("MAL tab menus:", e); } };
         // before Stremio redraws for the new address
