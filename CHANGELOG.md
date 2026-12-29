@@ -2,6 +2,12 @@
 
 All notable changes to this project are listed here. Versions follow [SemVer](https://semver.org); the release notes on GitHub carry the details.
 
+## 0.3.2 (2026-12-29)
+
+Fixed:
+
+- Picking MyAnimeList in the menu of a poster in Continue watching or the Library closes that menu. Before, it stayed open behind ours, with the poster highlighted.
+
 ## 0.3.1 (2026-12-29)
 
 Fixed:

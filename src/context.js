@@ -64,14 +64,15 @@
         if (opt.title !== undefined) opt.title = label;
         const text = opt.querySelector('[class*="label"]') || opt;
         text.textContent = label;
+        const pick = () => { closeStremioMenu(opt); run(); };
         // ours first: Stremio's handlers belong to the node we cloned, not this one
-        opt.addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); run(); }, true);
-        opt.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); e.stopPropagation(); run(); } }, true);
+        opt.addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); pick(); }, true);
+        opt.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); e.stopPropagation(); pick(); } }, true);
         model.parentElement.appendChild(opt);
     }
-    // Stremio closes its menus on Escape
-    function closeStremioMenu() {
-        window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", code: "Escape", keyCode: 27, bubbles: true }));
+    // Stremio closes its menus on Escape: a poster's hears it only from inside, an episode's on the window
+    function closeStremioMenu(opt) {
+        opt.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", code: "Escape", keyCode: 27, bubbles: true }));
     }
     // waits (briefly) for a node to show up, without polling
     function nextNode(test, root = document.body, patience = 1000) {
@@ -99,8 +100,8 @@
             nextNode(() => row.querySelector('[class*="menu-container-"]'), row).then((menu) => {
                 const now = phoneLayout() && signedIn();
                 const label = now ? "Set MyAnimeList to episode " + r.episode : "MyAnimeList: episode " + r.episode;
-                if (menu && now) addMenuOption(menu, '[class*="option-"][title]', label, () => { closeStremioMenu(); setEpisode(r.malId, r.episode); });
-                else if (menu) addMenuOption(menu, '[class*="option-"][title]', label, () => { closeStremioMenu(); openMalMenu([{ malId: r.malId }], at, { episode: r.episode }); });
+                if (menu && now) addMenuOption(menu, '[class*="option-"][title]', label, () => setEpisode(r.malId, r.episode));
+                else if (menu) addMenuOption(menu, '[class*="option-"][title]', label, () => openMalMenu([{ malId: r.malId }], at, { episode: r.episode }));
                 else openMalMenu([{ malId: r.malId }], at, { episode: r.episode });
             });
             return;
@@ -113,7 +114,7 @@
         // posters with options (Continue watching, Library) open Stremio's menu: ours goes in it; the rest get ours
         if (item.querySelector('[class*="menu-label-container"]')) {
             nextNode(() => document.querySelector('[class*="menu-container-"] > [class*="option-container-"]')).then((opt) => {
-                if (opt) addMenuOption(opt.parentElement, '[class*="option-container-"]', "MyAnimeList", () => { closeStremioMenu(); openMalMenu(targets, at, { title: info.title }); });
+                if (opt) addMenuOption(opt.parentElement, '[class*="option-container-"]', "MyAnimeList", () => openMalMenu(targets, at, { title: info.title }));
                 else openMalMenu(targets, at, { title: info.title });
             });
             return;
