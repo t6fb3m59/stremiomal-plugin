@@ -26,11 +26,13 @@
 
     function pageRoot() { return document.querySelector("[data-smal-page]"); }
 
+    // what MAL shows for an account without a picture; its API just leaves it out
+    const NO_PICTURE = "https://cdn.myanimelist.net/images/kaomoji_mal_white.png";
     function accountHtml() {
         if (signedIn()) {
             const u = auth.user || {};
             return `<div class="smal-line smal-account">
-  ${u.picture ? `<img class="smal-pic" src="${esc(u.picture)}" alt="">` : `<div class="smal-pic"></div>`}
+  <img class="smal-pic" src="${esc(u.picture || NO_PICTURE)}" alt="">
   <div class="smal-grow"><div class="smal-strong">${esc(u.name || "Signed in")}</div><div class="smal-sub">Signed in to MyAnimeList</div></div>
   ${u.name ? `<button class="enhanced-button smal-btn" data-act="profile">Profile</button>` : ""}
   <button class="enhanced-button smal-btn" data-act="signout">Sign out</button>
